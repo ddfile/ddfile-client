@@ -12,6 +12,8 @@
 #include <engine/storage.h>
 #include <engine/textrender.h>
 
+#include <generated/client_data.h>
+
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
 #include <game/gamecore.h>
@@ -113,6 +115,16 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType)
 		m_pPlayer.reset();
 		return Localize("The demo contains no playable frames.");
 	}
+	if(!m_pReplayParticles)
+	{
+		m_pReplayParticles = std::make_unique<CParticles>(true);
+		m_pReplayParticles->OnInterfacesInit(GameClient());
+		m_pReplayParticles->OnInit();
+		m_pReplayEffects = std::make_unique<CEffects>(m_pReplayParticles.get());
+		m_pReplayEffects->OnInterfacesInit(GameClient());
+	}
+	ResetReplayEffects();
+	GameClient()->m_Sounds.SetViewerAudioActive(true);
 	// Server demos have no local recording client. Require a known camera ID.
 	if(str_comp(Header.m_aType, "server") == 0 && RecordedPlayer() < 0)
 		m_EntryPosition.reset();
@@ -267,6 +279,8 @@ void CDDFileViewer::Close()
 	m_StartedNearPosition = false;
 	if(!WasActive)
 		return;
+	ResetReplayEffects();
+	GameClient()->m_Sounds.SetViewerAudioActive(false);
 	Ui()->ClosePopupMenus();
 	Ui()->SetHotItem(nullptr);
 	Ui()->SetActiveItem(nullptr);
@@ -294,7 +308,9 @@ void CDDFileViewer::OnUpdate()
 		FindStartPosition();
 		return;
 	}
+	m_CollectReplayEvents = !m_pPlayer->BaseInfo()->m_Paused;
 	m_pPlayer->Update();
+	m_CollectReplayEvents = false;
 	if(!m_pPlayer->IsPlaying())
 		Close();
 }
@@ -322,6 +338,16 @@ bool CDDFileViewer::OnCursorMove(float x, float y, IInput::ECursorType CursorTyp
 }
 
 void CDDFileViewer::OnDemoPlayerSnapshot(void *pData, int Size)
+{
+	ReadSnapshot(pData, Size, m_CollectReplayEvents);
+}
+
+void CDDFileViewer::OnDemoPlayerRepeatedSnapshot(void *pData, int Size)
+{
+	ReadSnapshot(pData, Size, false);
+}
+
+void CDDFileViewer::ReadSnapshot(void *pData, int Size, bool CollectEvents)
 {
 	const auto *pSnapshot = static_cast<const CSnapshot *>(pData);
 	if(!pSnapshot->IsValid(Size))
@@ -404,6 +430,10 @@ void CDDFileViewer::OnDemoPlayerSnapshot(void *pData, int Size)
 		case NETOBJTYPE_DDNETLASER:
 			m_Current.m_vLasers.push_back(ExtractLaserInfo(Type, pObject, nullptr, nullptr));
 			break;
+		default:
+			if(CollectEvents)
+				CaptureReplayEvent(Type, pObject);
+			break;
 		}
 	}
 	std::sort(m_Current.m_vPickups.begin(), m_Current.m_vPickups.end(), [](const auto &A, const auto &B) { return A.first < B.first; });
@@ -411,7 +441,165 @@ void CDDFileViewer::OnDemoPlayerSnapshot(void *pData, int Size)
 
 void CDDFileViewer::OnDemoPlayerMessage(void *pData, int Size)
 {
-	// Only replay geometry enters this view. Demo chat and game events stay isolated.
+	if(!m_CollectReplayEvents)
+		return;
+	CUnpacker Unpacker;
+	Unpacker.Reset(pData, Size);
+	const int Header = Unpacker.GetInt();
+	if(Unpacker.Error() || (Header & 1) || (Header >> 1) != NETMSGTYPE_SV_SOUNDGLOBAL)
+		return;
+	const auto *pSound = static_cast<const CNetMsg_Sv_SoundGlobal *>(m_NetObjects.SecureUnpackMsg(NETMSGTYPE_SV_SOUNDGLOBAL, &Unpacker));
+	if(pSound)
+		QueueReplayEvent(NETEVENTTYPE_SOUNDGLOBAL, vec2(0, 0), pSound->m_SoundId);
+}
+
+void CDDFileViewer::QueueReplayEvent(int Type, vec2 Pos, int Value)
+{
+	const int Tick = m_pPlayer->BaseInfo()->m_CurrentTick;
+	if(Tick >= 0 && m_QueuedEvents.size() < 512 &&
+		in_range(Pos.x, -static_cast<float>(MAX_SCENE_COORDINATE), static_cast<float>(MAX_SCENE_COORDINATE)) &&
+		in_range(Pos.y, -static_cast<float>(MAX_SCENE_COORDINATE), static_cast<float>(MAX_SCENE_COORDINATE)))
+		m_QueuedEvents.push_back({Tick, Type, Pos, Value});
+}
+
+void CDDFileViewer::CaptureReplayEvent(int Type, const void *pObject)
+{
+	switch(Type)
+	{
+	case NETEVENTTYPE_EXPLOSION:
+	case NETEVENTTYPE_HAMMERHIT:
+	case NETEVENTTYPE_SPAWN:
+	case NETEVENTTYPE_BIRTHDAY:
+	case NETEVENTTYPE_FINISH:
+	{
+		const auto &Event = *static_cast<const CNetEvent_Common *>(pObject);
+		QueueReplayEvent(Type, vec2(Event.m_X, Event.m_Y));
+		break;
+	}
+	case NETEVENTTYPE_DEATH:
+	{
+		const auto &Event = *static_cast<const CNetEvent_Death *>(pObject);
+		QueueReplayEvent(Type, vec2(Event.m_X, Event.m_Y), Event.m_ClientId);
+		break;
+	}
+	case NETEVENTTYPE_SOUNDWORLD:
+	{
+		const auto &Event = *static_cast<const CNetEvent_SoundWorld *>(pObject);
+		QueueReplayEvent(Type, vec2(Event.m_X, Event.m_Y), Event.m_SoundId);
+		break;
+	}
+	case NETEVENTTYPE_MAPSOUNDWORLD:
+	{
+		const auto &Event = *static_cast<const CNetEvent_MapSoundWorld *>(pObject);
+		QueueReplayEvent(Type, vec2(Event.m_X, Event.m_Y), Event.m_SoundId);
+		break;
+	}
+	}
+}
+
+void CDDFileViewer::StopReplayVoices()
+{
+	for(const auto &Voice : m_vReplayVoices)
+		Sound()->StopVoice(Voice);
+	m_vReplayVoices.clear();
+}
+
+void CDDFileViewer::ResetReplayEffects()
+{
+	m_QueuedEvents.clear();
+	m_LastEffectTick.reset();
+	StopReplayVoices();
+	if(m_pReplayParticles)
+		m_pReplayParticles->OnReset();
+}
+
+void CDDFileViewer::PlayReplayEvent(const CReplayEvent &Event, bool PlaySound)
+{
+	int WorldSound = -1;
+	switch(Event.m_Type)
+	{
+	case NETEVENTTYPE_EXPLOSION: m_pReplayEffects->Explosion(Event.m_Pos, 1.0f); break;
+	case NETEVENTTYPE_HAMMERHIT:
+		m_pReplayEffects->HammerHit(Event.m_Pos, 1.0f, 0.0f);
+		WorldSound = SOUND_HAMMER_HIT;
+		break;
+	case NETEVENTTYPE_SPAWN:
+		m_pReplayEffects->PlayerSpawn(Event.m_Pos, 1.0f, 0.0f);
+		WorldSound = SOUND_PLAYER_SPAWN;
+		break;
+	case NETEVENTTYPE_DEATH:
+	{
+		ColorRGBA Color(1.0f, 1.0f, 1.0f);
+		if(in_range(Event.m_Value, MAX_CLIENTS - 1))
+		{
+			const auto &Appearance = m_Current.m_aAppearance[Event.m_Value];
+			Color = Appearance.m_CustomColors ?
+						color_cast<ColorRGBA>(ColorHSLA(Appearance.m_BodyColor).UnclampLighting(ColorHSLA::DARKEST_LGT)) :
+						GameClient()->m_Skins.Find(Appearance.m_aSkin)->m_BloodColor;
+		}
+		m_pReplayEffects->PlayerDeath(Event.m_Pos, Color, 1.0f);
+		break;
+	}
+	case NETEVENTTYPE_BIRTHDAY:
+	case NETEVENTTYPE_FINISH:
+		m_pReplayEffects->Confetti(Event.m_Pos, 1.0f);
+		break;
+	case NETEVENTTYPE_SOUNDWORLD: WorldSound = Event.m_Value; break;
+	}
+
+	if(!PlaySound)
+		return;
+	auto &Sounds = GameClient()->m_Sounds;
+	ISound::CVoiceHandle Voice;
+	if(Event.m_Type == NETEVENTTYPE_MAPSOUNDWORLD)
+		Voice = GameClient()->m_MapSounds.PlayAt(CSounds::CHN_VIEWER_MAP, Event.m_Value, Event.m_Pos);
+	else if(g_Config.m_SndGame)
+	{
+		if(Event.m_Type == NETEVENTTYPE_SOUNDGLOBAL)
+			Voice = Sounds.Play(CSounds::CHN_VIEWER_GLOBAL, Event.m_Value, 1.0f);
+		else if(WorldSound >= 0 &&
+			(WorldSound != SOUND_GUN_FIRE || g_Config.m_SndGun) &&
+			(WorldSound != SOUND_PLAYER_PAIN_LONG || g_Config.m_SndLongPain))
+			Voice = Sounds.PlayAt(CSounds::CHN_VIEWER_WORLD, WorldSound, 1.0f, Event.m_Pos);
+	}
+	if(Voice.IsValid())
+	{
+		const size_t Index = Voice.Id();
+		if(Index >= m_vReplayVoices.size())
+			m_vReplayVoices.resize(Index + 1);
+		m_vReplayVoices[Index] = Voice;
+	}
+}
+
+void CDDFileViewer::RenderReplayEvents(vec2 Center, double Tick)
+{
+	constexpr double TickSpeed = static_cast<double>(SERVER_TICK_SPEED);
+	GameClient()->m_Sounds.UpdateViewerAudio(Center);
+	const bool Paused = m_pPlayer->BaseInfo()->m_Paused;
+	if(Paused)
+		StopReplayVoices();
+	if(!m_LastEffectTick)
+		m_LastEffectTick = m_QueuedEvents.empty() ? Tick : std::min(Tick, static_cast<double>(m_QueuedEvents.front().m_Tick));
+	m_pReplayEffects->SetReplayClock(*m_LastEffectTick, Paused ? *m_LastEffectTick : Tick);
+	auto Advance = [&](double Until) {
+		if(Until > *m_LastEffectTick)
+		{
+			const double Seconds = (Until - *m_LastEffectTick) / TickSpeed;
+			m_pReplayParticles->Update(static_cast<float>(std::min(Seconds, 2.0)));
+			m_LastEffectTick = Until;
+		}
+	};
+	while(!m_QueuedEvents.empty() && m_QueuedEvents.front().m_Tick <= Tick)
+	{
+		const auto Event = m_QueuedEvents.front();
+		m_QueuedEvents.pop_front();
+		const double Age = (Tick - Event.m_Tick) / TickSpeed;
+		if(Age >= 2.0)
+			continue;
+		Advance(Event.m_Tick);
+		PlayReplayEvent(Event, !Paused && Age < 0.2);
+	}
+	Advance(Tick);
 }
 
 const CNetObj_Character &CDDFileViewer::PreviousCharacter(int Id) const
@@ -508,9 +696,11 @@ void CDDFileViewer::RenderDemoScene()
 	GameClient()->m_MapLayersBackground.RenderAt(Center, 1.0f, MapTime);
 	const CScreenRect Screen = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), 1.0f);
 	Graphics()->MapScreen(Screen);
+	RenderReplayEvents(Center, Tick);
+	m_pReplayParticles->RenderGroup(CParticles::GROUP_PROJECTILE_TRAIL);
 	auto &Items = GameClient()->m_Items;
 	for(const auto &[Id, Projectile] : m_Current.m_vProjectiles)
-		Items.RenderRecordedProjectile(Projectile, Id, Screen, Tick);
+		Items.RenderRecordedProjectile(Projectile, Id, Screen, Tick, *m_pReplayEffects);
 	for(const auto &[Id, Pickup] : m_Current.m_vPickups)
 	{
 		const auto &Previous = m_Previous.m_vPickups;
@@ -564,10 +754,18 @@ void CDDFileViewer::RenderDemoScene()
 		const auto &Character = *m_Current.m_aCharacters[Id];
 		const float AttackTime = std::max(0.0f, Tick - Character.m_AttackTick) / TickSpeed;
 		Players.RenderRecordedTee(Screen, PreviousCharacter(Id), Character, RenderInfo, Intra, AttackTime, m_Current.m_aAppearance[Id].m_Inactive);
+		if(m_Current.m_aAppearance[Id].m_Frozen && Screen.Inside(CharacterPosition(Id)))
+			m_pReplayEffects->FreezingFlakes(CharacterPosition(Id), vec2(32.0f, 32.0f), 1.0f);
 	}
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 	Graphics()->QuadsSetRotation(0);
 	GameClient()->m_MapLayersForeground.RenderAt(Center, 1.0f, MapTime);
+	Graphics()->MapScreen(Screen);
+	m_pReplayParticles->RenderGroup(CParticles::GROUP_EXPLOSIONS);
+	m_pReplayParticles->RenderGroup(CParticles::GROUP_EXTRA);
+	m_pReplayParticles->RenderGroup(CParticles::GROUP_GENERAL);
+	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	Graphics()->QuadsSetRotation(0);
 }
 
 void CDDFileViewer::RenderPlaybackUi()

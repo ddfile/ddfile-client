@@ -5,16 +5,20 @@
 
 #include <engine/shared/demo.h>
 #include <engine/shared/uuid_manager.h>
+#include <engine/sound.h>
 
 #include <generated/protocol.h>
 
 #include <game/client/component.h>
+#include <game/client/components/effects.h>
+#include <game/client/components/particles.h>
 #include <game/client/laser_data.h>
 #include <game/client/pickup_data.h>
 #include <game/client/projectile_data.h>
 
 #include <array>
 #include <chrono>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
@@ -54,6 +58,14 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		std::string m_Comparison;
 	};
 
+	struct CReplayEvent
+	{
+		int m_Tick;
+		int m_Type;
+		vec2 m_Pos;
+		int m_Value;
+	};
+
 	CSnapshotDelta m_Delta;
 	CNetObjHandler m_NetObjects;
 	std::unique_ptr<CDemoPlayer> m_pPlayer;
@@ -69,6 +81,12 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int m_BestPositionTick = -1;
 	float m_BestPositionDistance = 0.0f;
 	bool m_StartedNearPosition = false;
+	bool m_CollectReplayEvents = false;
+	std::unique_ptr<CParticles> m_pReplayParticles;
+	std::unique_ptr<CEffects> m_pReplayEffects;
+	std::deque<CReplayEvent> m_QueuedEvents;
+	std::vector<ISound::CVoiceHandle> m_vReplayVoices;
+	std::optional<double> m_LastEffectTick;
 
 	const char *PlayLocal(const char *pPath, int StorageType);
 	void FetchArchive();
@@ -82,7 +100,14 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void RenderPlaybackUi();
 	void RenderArchiveLinks();
 	void OnDemoPlayerSnapshot(void *pData, int Size) override;
+	void OnDemoPlayerRepeatedSnapshot(void *pData, int Size) override;
 	void OnDemoPlayerMessage(void *pData, int Size) override;
+	void ReadSnapshot(void *pData, int Size, bool CollectEvents);
+	void QueueReplayEvent(int Type, vec2 Pos, int Value = -1);
+	void CaptureReplayEvent(int Type, const void *pObject);
+	void RenderReplayEvents(vec2 Center, double Tick);
+	void PlayReplayEvent(const CReplayEvent &Event, bool PlaySound);
+	void StopReplayVoices();
 	const CNetObj_Character &PreviousCharacter(int Id) const;
 	vec2 CharacterPosition(int Id) const;
 	void ReleaseGameInput();
@@ -92,6 +117,7 @@ public:
 	bool Active() const { return m_pPlayer != nullptr || m_pArchiveRequest != nullptr; }
 	const char *Open(const char *pPath);
 	void Close();
+	void ResetReplayEffects();
 	void OnInit() override;
 	void OnReset() override { Close(); }
 	void OnMapLoad() override { Close(); }

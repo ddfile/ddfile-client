@@ -14,6 +14,7 @@
 class CProjectileData;
 class CLaserData;
 class CPickupData;
+class CEffects;
 class CScreenRect;
 
 class CItems : public CComponent
@@ -32,7 +33,7 @@ public:
 	int Sizeof() const override { return sizeof(*this); }
 	void OnRender() override;
 	void OnInit() override;
-	void RenderRecordedProjectile(const CProjectileData &Projectile, int ItemId, const CScreenRect &ScreenRect, float Tick);
+	void RenderRecordedProjectile(const CProjectileData &Projectile, int ItemId, const CScreenRect &ScreenRect, float Tick, CEffects &Effects);
 	void RenderRecordedPickup(const CPickupData &Pickup, vec2 Position, float Time);
 	void RenderRecordedLaser(const CLaserData &Laser, const CScreenRect &Screen, float Tick);
 

@@ -803,7 +803,7 @@ void CDemoPlayer::DoTick()
 			if(!GotSnapshot && m_pListener && m_LastSnapshotDataSize != -1)
 			{
 				GotSnapshot = true;
-				m_pListener->OnDemoPlayerSnapshot(&m_LastSnapshotData, m_LastSnapshotDataSize);
+				m_pListener->OnDemoPlayerRepeatedSnapshot(&m_LastSnapshotData, m_LastSnapshotDataSize);
 			}
 
 			// check the remaining types

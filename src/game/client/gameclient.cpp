@@ -847,7 +847,11 @@ void CGameClient::OnRender()
 
 	// render all systems
 	if(m_DDFileViewer.Active())
+	{
+		m_Effects.OnRender();
+		m_Particles.OnRender();
 		m_DDFileViewer.OnRender();
+	}
 	else
 		for(auto &pComponent : m_vpAll)
 			pComponent->OnRender();

@@ -130,7 +130,7 @@ void CItems::DrawProjectile(int Weapon, vec2 Position, float Alpha)
 	}
 }
 
-void CItems::RenderRecordedProjectile(const CProjectileData &Projectile, int ItemId, const CScreenRect &ScreenRect, float Tick)
+void CItems::RenderRecordedProjectile(const CProjectileData &Projectile, int ItemId, const CScreenRect &ScreenRect, float Tick, CEffects &Effects)
 {
 	const int Weapon = std::clamp(Projectile.m_Type, 0, NUM_WEAPONS - 1);
 	const auto [Curvature, Speed] = ProjectileMotion(Weapon, CTuningParams::DEFAULT);
@@ -141,6 +141,10 @@ void CItems::RenderRecordedProjectile(const CProjectileData &Projectile, int Ite
 	if(!ScreenRect.Inside(Pos))
 		return;
 	const vec2 Previous = CalcPos(Projectile.m_StartPos, Projectile.m_StartVel, Curvature, Speed, Age - 0.001f);
+	if(Weapon == WEAPON_GRENADE)
+		Effects.SmokeTrail(Pos, Previous - Pos, 1.0f, 0.0f);
+	else
+		Effects.BulletTrail(Pos, 1.0f, 0.0f);
 	Graphics()->QuadsSetRotation(Weapon == WEAPON_GRENADE ? Age * pi * 4 + ItemId : angle(Pos - Previous));
 	DrawProjectile(Weapon, Pos, 1.0f);
 	Graphics()->QuadsSetRotation(0);

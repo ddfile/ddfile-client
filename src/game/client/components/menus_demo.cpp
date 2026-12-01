@@ -67,6 +67,8 @@ void CMenus::HandleDemoSeeking(IDemoPlayer &Player, float PositionToSeek, float 
 			GameClient()->m_Statboard.OnReset();
 			GameClient()->m_SuppressEvents = true;
 		}
+		else
+			GameClient()->m_DDFileViewer.ResetReplayEffects();
 		if(TimeToSeek != 0.0f)
 			Player.SeekTime(TimeToSeek);
 		else
@@ -94,6 +96,8 @@ void CMenus::StepDemoTick(IDemoPlayer &Player, IDemoPlayer::ETickOffset TickOffs
 	const bool Suppressed = GameClient()->m_SuppressEvents;
 	if(RegularDemo)
 		GameClient()->m_SuppressEvents = true;
+	else
+		GameClient()->m_DDFileViewer.ResetReplayEffects();
 	Player.SeekTick(TickOffset);
 	if(RegularDemo)
 		GameClient()->m_SuppressEvents = Suppressed;
