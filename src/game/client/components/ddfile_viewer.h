@@ -4,6 +4,7 @@
 #include <base/vmath.h>
 
 #include <engine/shared/demo.h>
+#include <engine/shared/uuid_manager.h>
 
 #include <generated/protocol.h>
 
@@ -12,6 +13,9 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <string>
+
+class IHttpRequest;
 
 class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 {
@@ -21,11 +25,31 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		int m_LocalId = -1;
 	};
 
+	struct CArchiveRun
+	{
+		char m_aId[UUID_MAXSTRSIZE] = "";
+		int m_Camera = -1;
+		std::string m_Archive;
+		std::string m_Comparison;
+	};
+
 	CSnapshotDelta m_Delta;
 	std::unique_ptr<CDemoPlayer> m_pPlayer;
 	CFrame m_Current;
 	CFrame m_Previous;
+	std::shared_ptr<IHttpRequest> m_pArchiveRequest;
+	std::array<CArchiveRun, 2> m_aArchiveRuns;
+	int m_ArchiveRunCount = 0;
+	int m_ArchiveRunIndex = -1;
+	char m_aTemporaryDemo[IO_MAX_PATH_LENGTH] = "";
 
+	const char *PlayLocal(const char *pPath, int StorageType);
+	void FetchArchive();
+	int ReadArchiveResponse(const IHttpRequest &Request);
+	void StartDownload();
+	void UpdateArchive();
+	void RemoveTemporaryDemo();
+	void RenderToolbar();
 	void OnDemoPlayerSnapshot(void *pData, int Size) override;
 	void OnDemoPlayerMessage(void *pData, int Size) override;
 	vec2 CharacterPosition(int Id) const;
@@ -33,7 +57,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 
 public:
 	int Sizeof() const override { return sizeof(*this); }
-	bool Active() const { return m_pPlayer != nullptr; }
+	bool Active() const { return m_pPlayer != nullptr || m_pArchiveRequest != nullptr; }
 	const char *Open(const char *pPath);
 	void Close();
 	void OnInit() override;
@@ -43,7 +67,7 @@ public:
 	void OnUpdate() override;
 	void OnRender() override;
 	bool OnInput(const IInput::CEvent &Event) override;
-	bool OnCursorMove(float x, float y, IInput::ECursorType CursorType) override { return Active(); }
+	bool OnCursorMove(float x, float y, IInput::ECursorType CursorType) override;
 	bool OnTouchState(std::vector<IInput::CTouchFingerState> &vTouchFingerStates) override { return Active(); }
 };
 
