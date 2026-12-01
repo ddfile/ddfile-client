@@ -11,6 +11,7 @@
 #include <game/client/component.h>
 
 #include <array>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -42,6 +43,11 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int m_ArchiveRunCount = 0;
 	int m_ArchiveRunIndex = -1;
 	char m_aTemporaryDemo[IO_MAX_PATH_LENGTH] = "";
+	std::optional<vec2> m_EntryPosition;
+	std::chrono::steady_clock::time_point m_PositionDeadline;
+	int m_BestPositionTick = -1;
+	float m_BestPositionDistance = 0.0f;
+	bool m_StartedNearPosition = false;
 
 	const char *PlayLocal(const char *pPath, int StorageType);
 	void FetchArchive();
@@ -49,6 +55,8 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void StartDownload();
 	void UpdateArchive();
 	void RemoveTemporaryDemo();
+	int RecordedPlayer() const;
+	void FindStartPosition();
 	void RenderToolbar();
 	void OnDemoPlayerSnapshot(void *pData, int Size) override;
 	void OnDemoPlayerMessage(void *pData, int Size) override;

@@ -29,6 +29,7 @@ namespace
 constexpr const char *VIEWER_API = "https://ddfile.tw/api/viewer";
 constexpr const char *VIEWER_CACHE = "ddfile-viewer";
 constexpr int64_t MAX_DEMO_BYTES = 64 * 1024 * 1024;
+constexpr float MAX_POSITION_DISTANCE = 3.0f * 32.0f;
 
 std::string BrowserLink(const json_value &Value, std::string_view Prefix)
 {
@@ -62,8 +63,15 @@ const char *CDDFileViewer::Open(const char *pPath)
 {
 	if(Active() || Client()->State() != IClient::STATE_ONLINE || !GameClient()->Map()->IsLoaded())
 		return Localize("Viewer needs an active map.");
+	const auto *pLocal = GameClient()->m_Snap.m_pLocalCharacter;
+	m_EntryPosition = pLocal ? std::optional<vec2>(vec2(pLocal->m_X, pLocal->m_Y)) : std::nullopt;
 	if(pPath[0])
-		return PlayLocal(pPath, IStorage::TYPE_ALL_OR_ABSOLUTE);
+	{
+		const char *pError = PlayLocal(pPath, IStorage::TYPE_ALL_OR_ABSOLUTE);
+		if(pError)
+			m_EntryPosition.reset();
+		return pError;
+	}
 	FetchArchive();
 	return nullptr;
 }
@@ -105,6 +113,12 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType)
 		m_pPlayer.reset();
 		return Localize("The demo contains no playable frames.");
 	}
+	// Server demos have no local recording client. Require a known camera ID.
+	if(str_comp(Header.m_aType, "server") == 0 && RecordedPlayer() < 0)
+		m_EntryPosition.reset();
+	m_PositionDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
+	m_BestPositionTick = -1;
+	m_BestPositionDistance = MAX_POSITION_DISTANCE * MAX_POSITION_DISTANCE;
 	GameClient()->m_Menus.SetActive(false);
 	ReleaseGameInput();
 	log_info("ddfile/viewer", "opened on server tick %d", Client()->GameTick(0));
@@ -249,6 +263,8 @@ void CDDFileViewer::Close()
 	RemoveTemporaryDemo();
 	m_ArchiveRunCount = 0;
 	m_ArchiveRunIndex = -1;
+	m_EntryPosition.reset();
+	m_StartedNearPosition = false;
 	if(!WasActive)
 		return;
 	Ui()->SetActiveItem(nullptr);
@@ -271,6 +287,11 @@ void CDDFileViewer::OnUpdate()
 		UpdateArchive();
 		return;
 	}
+	if(m_EntryPosition)
+	{
+		FindStartPosition();
+		return;
+	}
 	m_pPlayer->Update();
 	if(!m_pPlayer->IsPlaying())
 		Close();
@@ -287,15 +308,23 @@ bool CDDFileViewer::OnInput(const IInput::CEvent &Event)
 			Close();
 			return true;
 		}
-		if(m_pPlayer && Event.m_Key == KEY_SPACE)
+		if(m_pPlayer && !m_EntryPosition && Event.m_Key == KEY_SPACE)
 		{
 			if(m_pPlayer->BaseInfo()->m_Paused)
 				m_pPlayer->Unpause();
 			else
 				m_pPlayer->Pause();
 		}
-		else if(m_pPlayer && (Event.m_Key == KEY_LEFT || Event.m_Key == KEY_RIGHT))
+		else if(m_pPlayer && !m_EntryPosition && (Event.m_Key == KEY_LEFT || Event.m_Key == KEY_RIGHT))
 			m_pPlayer->SeekTime(Event.m_Key == KEY_LEFT ? -5.0f : 5.0f);
+		else if(m_pPlayer && !m_EntryPosition && Event.m_Key == KEY_HOME)
+		{
+			if(m_pPlayer->SetPos(m_pPlayer->BaseInfo()->m_FirstTick))
+			{
+				m_StartedNearPosition = false;
+				m_pPlayer->Unpause();
+			}
+		}
 	}
 	Ui()->OnInput(Event);
 	return true;
@@ -357,25 +386,70 @@ vec2 CDDFileViewer::CharacterPosition(int Id) const
 	return mix(Old, Position, std::clamp(m_pPlayer->Info()->m_IntraTick, 0.0f, 1.0f));
 }
 
+int CDDFileViewer::RecordedPlayer() const
+{
+	if(m_ArchiveRunIndex >= 0 && m_aArchiveRuns[m_ArchiveRunIndex].m_Camera >= 0)
+		return m_aArchiveRuns[m_ArchiveRunIndex].m_Camera;
+	return m_Current.m_LocalId;
+}
+
+void CDDFileViewer::FindStartPosition()
+{
+	using Clock = std::chrono::steady_clock;
+	const auto SliceEnd = Clock::now() + std::chrono::milliseconds(3);
+	do
+	{
+		const int Id = RecordedPlayer();
+		const auto *pInfo = m_pPlayer->BaseInfo();
+		if(Id >= 0 && m_Current.m_aCharacters[Id])
+		{
+			const auto &Character = *m_Current.m_aCharacters[Id];
+			const vec2 Offset = vec2(Character.m_X, Character.m_Y) - *m_EntryPosition;
+			const float Distance = length_squared(Offset);
+			if(Distance < m_BestPositionDistance)
+			{
+				m_BestPositionDistance = Distance;
+				m_BestPositionTick = pInfo->m_CurrentTick;
+			}
+		}
+		if(m_BestPositionDistance == 0.0f || Clock::now() >= m_PositionDeadline || !m_pPlayer->ReadNextTick())
+		{
+			m_EntryPosition.reset();
+			const int WantedTick = std::max(pInfo->m_FirstTick, m_BestPositionTick - SERVER_TICK_SPEED);
+			m_Current = {};
+			m_Previous = {};
+			if(!m_pPlayer->SetPos(WantedTick))
+			{
+				Close();
+				GameClient()->m_Menus.PopupWarning(Localize("Viewer"), Localize("Could not seek in the demo."), Localize("Ok"), std::chrono::nanoseconds::zero());
+				return;
+			}
+			m_StartedNearPosition = WantedTick > pInfo->m_FirstTick;
+			m_pPlayer->Unpause();
+			log_info("ddfile/viewer", "position search finished: matched=%d, start offset=%d ticks", m_BestPositionTick >= 0, WantedTick - pInfo->m_FirstTick);
+			return;
+		}
+	} while(Clock::now() < SliceEnd);
+}
+
 void CDDFileViewer::OnRender()
 {
 	if(!Active())
 		return;
 	const CScreenRect SavedScreen = Graphics()->GetScreen();
-	if(!m_pPlayer)
+	if(!m_pPlayer || m_EntryPosition)
 	{
 		Ui()->MapScreen();
 		CUIRect Screen = *Ui()->Screen();
 		Screen.Draw(ColorRGBA(0.07f, 0.08f, 0.10f, 1.0f), IGraphics::CORNER_NONE, 0.0f);
-		const char *pStatus = m_ArchiveRunIndex < 0 ? Localize("Finding a demo in the DDFile archive…") : Localize("Downloading the demo…");
+		const char *pStatus = m_pPlayer ? Localize("Finding your position in the demo…") :
+						 m_ArchiveRunIndex < 0 ? Localize("Finding a demo in the DDFile archive…") : Localize("Downloading the demo…");
 		Ui()->DoLabel(&Screen, pStatus, 14.0f, TEXTALIGN_MC);
 		RenderToolbar();
 		Graphics()->MapScreen(SavedScreen);
 		return;
 	}
-	int Focus = m_Current.m_LocalId;
-	if(m_ArchiveRunIndex >= 0 && m_aArchiveRuns[m_ArchiveRunIndex].m_Camera >= 0)
-		Focus = m_aArchiveRuns[m_ArchiveRunIndex].m_Camera;
+	int Focus = RecordedPlayer();
 	if(Focus < 0 || !m_Current.m_aCharacters[Focus])
 	{
 		Focus = -1;
@@ -404,11 +478,19 @@ void CDDFileViewer::OnRender()
 	Ui()->MapScreen();
 	const auto *pInfo = m_pPlayer->BaseInfo();
 	char aStatus[128];
-	str_format(aStatus, sizeof(aStatus), "Viewer   %d / %d s   |   Esc: return   Space: pause   Arrows: seek",
+	str_format(aStatus, sizeof(aStatus), "Viewer   %d / %d s   |   Space: pause   Arrows: seek   Home: start",
 		std::max(0, pInfo->m_CurrentTick - pInfo->m_FirstTick) / SERVER_TICK_SPEED,
 		std::max(0, pInfo->m_LastTick - pInfo->m_FirstTick) / SERVER_TICK_SPEED);
-	Graphics()->DrawRect(10.0f, 10.0f, 275.0f, 20.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.7f), IGraphics::CORNER_ALL, 4.0f);
+	const float StatusWidth = TextRender()->TextWidth(9.0f, aStatus) + 12.0f;
+	Graphics()->DrawRect(10.0f, 10.0f, StatusWidth, 20.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.7f), IGraphics::CORNER_ALL, 4.0f);
 	TextRender()->Text(16.0f, 15.0f, 9.0f, aStatus);
+	if(m_StartedNearPosition)
+	{
+		const char *pLabel = Localize("Started near your position");
+		const float Width = TextRender()->TextWidth(8.0f, pLabel) + 12.0f;
+		Graphics()->DrawRect(10.0f, 35.0f, Width, 16.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.7f), IGraphics::CORNER_ALL, 4.0f);
+		TextRender()->Text(16.0f, 39.0f, 8.0f, pLabel);
+	}
 	RenderToolbar();
 	Graphics()->MapScreen(SavedScreen);
 }
@@ -425,7 +507,7 @@ void CDDFileViewer::RenderToolbar()
 	static CButtonContainer s_Return;
 	auto &Menus = GameClient()->m_Menus;
 	const bool Return = Menus.DoButton_Menu(&s_Return, Localize("Return (Esc)"), 0, &Button);
-	if(m_pPlayer && m_ArchiveRunIndex >= 0)
+	if(m_pPlayer && !m_EntryPosition && m_ArchiveRunIndex >= 0)
 	{
 		const auto &Run = m_aArchiveRuns[m_ArchiveRunIndex];
 		const float Width = std::min(105.0f, (Remaining.w - 15.0f) / 3.0f);
