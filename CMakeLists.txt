@@ -2819,6 +2819,8 @@ if(CLIENT)
     components/mapimages.h
     components/maplayers.cpp
     components/maplayers.h
+    components/ddfile_viewer.cpp
+    components/ddfile_viewer.h
     components/mapsounds.cpp
     components/mapsounds.h
     components/menu_background.cpp

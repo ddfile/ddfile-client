@@ -653,6 +653,16 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 			NewPage = PAGE_CALLVOTE;
 			m_ControlPageOpening = true;
 		}
+		if(Box.w >= 64.0f)
+		{
+			Box.VSplitLeft(64.0f, &Button, &Box);
+			static CButtonContainer s_ViewerButton;
+			if(DoButton_MenuTab(&s_ViewerButton, Localize("Viewer"), 0, &Button, IGraphics::CORNER_T))
+			{
+				if(const char *pError = GameClient()->m_DDFileViewer.Open(g_Config.m_DdfileViewerDemo))
+					PopupWarning(Localize("Viewer"), pError, Localize("Ok"), 0s);
+			}
+		}
 
 		if(Box.w >= 10.0f + 33.0f + 10.0f)
 		{
