@@ -2723,6 +2723,8 @@ if(CLIENT)
     checksum.h
     client.cpp
     client.h
+    ddfile_update.cpp
+    ddfile_update.h
     demoedit.cpp
     demoedit.h
     discord.cpp
@@ -3197,6 +3199,10 @@ if(CLIENT)
       PROPERTY OUTPUT_NAME ${CLIENT_EXECUTABLE}
   )
   target_link_libraries(game-client ${LIBS_CLIENT})
+  set(DDFILE_UPDATE_FEED "" CACHE STRING "HTTPS base URL for the signed DDFile release feed")
+  if(DDFILE_UPDATE_FEED)
+    target_compile_definitions(game-client PRIVATE DDFILE_UPDATE_FEED="${DDFILE_UPDATE_FEED}")
+  endif()
 
   if(TARGET_OS STREQUAL "ios")
     set(IOS_INFO_PLIST "${PROJECT_BINARY_DIR}/ios-Info.plist")

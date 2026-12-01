@@ -10,6 +10,14 @@ A TClient fork for testing the DDFile Viewer in-game. The Viewer opens a public 
 
 Settings and cache use `%APPDATA%\DDFile-Client`. The public Viewer works without signing in. Use the Rank and Teamrank buttons to switch when distinct recordings are available. Replays of an older version start at the beginning on the map embedded in the recording.
 
+## Update a private preview
+
+The Windows updater first ships in 0.1.2. Install that version from Releases when coming from 0.1.0 or 0.1.1, keeping your existing profile.
+
+For a later private release, put its `update.json` and `DDFile-Client-windows.zip` in an `updates` folder beside the original `DDFile-Client.exe`. Open the client and select **Update now**, then **Restart**. Keep using the original executable to launch the client. Updated releases are stored beside it and the new version becomes active after it renders its first frame.
+
+A release maintainer can sign a verified CPack archive with `scripts/sign_windows_update.ps1`. It uses the `DDFile.Client.Updates.v1` Windows CNG key. The downloaded or staged ZIP must match the signed manifest for this client base and platform. The optional `DDFILE_UPDATE_FEED` CMake setting enables a release feed using the same manifest, and the private preview defaults to a local package.
+
 ## Build from source
 
 Clone with submodules and follow the [DDNet build guide](https://github.com/ddnet/ddnet?tab=readme-ov-file#cloning). The preview builds the client with these CMake options.

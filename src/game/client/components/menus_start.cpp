@@ -177,7 +177,30 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	char aTBuf[64];
 	str_format(aTBuf, sizeof(aTBuf), CLIENT_NAME " %s", CLIENT_RELEASE_VERSION);
 	Ui()->DoLabel(&TClientVersion, aTBuf, 14.0f, TEXTALIGN_MR);
-#if defined(CONF_AUTOUPDATE)
+#if defined(CONF_FAMILY_WINDOWS)
+	using EUpdate = CDDFileUpdate::EState;
+	m_DDFileUpdate.Tick(*Http());
+	const EUpdate UpdateState = m_DDFileUpdate.State();
+	CUIRect UpdateStatus;
+	MainView.HSplitTop(15.0f, &UpdateStatus, &MainView);
+	UpdateStatus.VSplitRight(40.0f, &UpdateStatus, nullptr);
+	char aUpdateStatus[96] = "";
+	if(UpdateState == EUpdate::CURRENT)
+		str_copy(aUpdateStatus, TCLocalize("(On Latest)"));
+	else if(UpdateState == EUpdate::AVAILABLE)
+		str_format(aUpdateStatus, sizeof(aUpdateStatus), Localize("Update %s available"), m_DDFileUpdate.Version().c_str());
+	else if(UpdateState == EUpdate::FAILED)
+		str_copy(aUpdateStatus, Localize("Update failed"));
+	if(aUpdateStatus[0])
+	{
+		TextRender()->TextColor(0.87f, 0.87f, 0.89f, 1.0f);
+		Ui()->DoLabel(&UpdateStatus, aUpdateStatus, 11.0f, TEXTALIGN_MR);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+	if(Ui()->MouseHovered(&TClientVersion))
+		Ui()->SetHotItem(&m_DDFileUpdate);
+	GameClient()->m_Tooltips.DoToolTip(&m_DDFileUpdate, &TClientVersion, m_DDFileUpdate.BuildInfo());
+#elif defined(CONF_AUTOUPDATE)
 	CUIRect UpdateToDateText;
 	MainView.HSplitTop(15.0f, &UpdateToDateText, nullptr);
 	UpdateToDateText.VSplitRight(40.0f, &UpdateToDateText, nullptr);
@@ -203,7 +226,36 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	CUIRect VersionUpdate;
 	MainView.HSplitBottom(20.0f, nullptr, &VersionUpdate);
 	VersionUpdate.VMargin(VMargin, &VersionUpdate);
-#if defined(CONF_AUTOUPDATE)
+#if defined(CONF_FAMILY_WINDOWS)
+	CUIRect UpdateButton;
+	VersionUpdate.VSplitRight(153.0f, &VersionUpdate, &UpdateButton);
+	static CButtonContainer s_DDFileUpdateButton;
+	auto UpdateAction = [&](const char *pLabel) {
+		return GameClient()->m_Menus.DoButton_Menu(&s_DDFileUpdateButton, pLabel, 0, &UpdateButton);
+	};
+	if(UpdateState == EUpdate::AVAILABLE && UpdateAction(Localize("Update now")))
+		m_DDFileUpdate.Start(*Http(), *Storage());
+	else if(UpdateState == EUpdate::READY)
+	{
+		if(!Client()->EditorHasUnsavedData() && Client()->State() == IClient::STATE_OFFLINE)
+		{
+			if(UpdateAction(Localize("Restart")) && m_DDFileUpdate.PrepareRestart())
+				Client()->Restart();
+		}
+		else
+			Ui()->DoLabel(&UpdateButton, Localize("Restart when ready"), 11.0f, TEXTALIGN_MR);
+	}
+	else if(UpdateState == EUpdate::DOWNLOADING)
+		Ui()->RenderProgressBar(UpdateButton, m_DDFileUpdate.Progress() / 100.0f);
+	else if(UpdateState == EUpdate::STAGING)
+		Ui()->DoLabel(&UpdateButton, Localize("Preparing update…"), 11.0f, TEXTALIGN_MR);
+	else if(UpdateState == EUpdate::FAILED && UpdateAction(Localize("Check for updates")))
+		m_DDFileUpdate.Retry(*Http());
+#if defined(DDFILE_UPDATE_FEED)
+	else if(UpdateState == EUpdate::UNAVAILABLE && UpdateAction(Localize("Check for updates")))
+		m_DDFileUpdate.Retry(*Http());
+#endif
+#elif defined(CONF_AUTOUPDATE)
 	CUIRect UpdateButton;
 	VersionUpdate.VSplitRight(100.0f, &VersionUpdate, &UpdateButton);
 	VersionUpdate.VSplitRight(10.0f, &VersionUpdate, nullptr);
