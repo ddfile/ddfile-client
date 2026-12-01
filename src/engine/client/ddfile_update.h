@@ -14,7 +14,6 @@
 
 class IHttp;
 class IHttpRequest;
-class IStorage;
 
 class CDDFileUpdate
 {
@@ -35,7 +34,7 @@ public:
 	};
 
 	void Tick(IHttp &Http);
-	void Start(IHttp &Http, IStorage &Storage);
+	void Start(IHttp &Http);
 	void Retry(IHttp &Http);
 	std::string BeginPairing();
 	void CancelPairing();

@@ -11,7 +11,6 @@
 #include <engine/external/json-parser/json.h>
 #include <engine/http.h>
 #include <engine/shared/json.h>
-#include <engine/storage.h>
 
 #include <game/version.h>
 
@@ -451,7 +450,7 @@ void CDDFileUpdate::RequireSignIn()
 	m_State = EState::SIGN_IN_REQUIRED;
 }
 
-void CDDFileUpdate::Start(IHttp &Http, IStorage &Storage)
+void CDDFileUpdate::Start(IHttp &Http)
 {
 	if(m_State != EState::AVAILABLE)
 		return;
@@ -466,13 +465,14 @@ void CDDFileUpdate::Start(IHttp &Http, IStorage &Storage)
 	fs::create_directory(Root, Error);
 	m_ArchivePath = Root / ("download-" + UniqueSuffix() + ".zip");
 	const auto Name = windows_wide_to_utf8(m_ArchivePath.c_str());
-	if(Error || !IsOrdinary(Root, true) || !Name)
+	if(Error || !IsOrdinary(Root, true) || !Name || Name->size() + 32 >= IO_MAX_PATH_LENGTH)
 	{
 		m_State = EState::FAILED;
 		return;
 	}
 	const std::string Url = std::string(FEED) + m_Version + "/DDFile-Client-windows.zip";
-	m_pRequest = HttpGetFile(Url.c_str(), &Storage, Name->c_str(), IStorage::TYPE_ABSOLUTE);
+	m_pRequest = HttpGet(Url.c_str());
+	m_pRequest->WriteToFileAbsolute(Name->c_str());
 	m_pRequest->HeaderString("Authorization", ("Bearer " + m_Proof).c_str());
 	m_pRequest->Timeout(CTimeout{5000, 180000, 1024, 15});
 	m_pRequest->MaxResponseSize(MAX_ARCHIVE);
@@ -483,7 +483,6 @@ void CDDFileUpdate::Start(IHttp &Http, IStorage &Storage)
 	m_State = EState::DOWNLOADING;
 #else
 	(void)Http;
-	(void)Storage;
 #endif
 }
 

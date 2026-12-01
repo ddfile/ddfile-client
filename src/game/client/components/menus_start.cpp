@@ -236,7 +236,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	{
 		str_format(aNotice, sizeof(aNotice), Localize("Update %s available"), m_DDFileUpdate.Version().c_str());
 		if(UpdateAction(Localize("Update now")))
-			m_DDFileUpdate.Start(*Http(), *Storage());
+			m_DDFileUpdate.Start(*Http());
 	}
 	else if(UpdateState == EUpdate::READY)
 	{
