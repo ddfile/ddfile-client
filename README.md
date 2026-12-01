@@ -20,7 +20,7 @@ Settings and cache use `%APPDATA%\DDFile-Client`. On first start, the client cop
 
 The Windows updater first ships in 0.1.2. When coming from 0.1.0 or 0.1.1, extract a current release and launch it with your existing DDFile profile.
 
-To move from 0.1.2 or 0.1.3 to the first online preview, put the release's `update.json` and `DDFile-Client-windows.zip` in an `updates` folder beside your original `DDFile-Client.exe`. Open the client and select **Update now**, then **Restart**. On 0.1.4, use **Connect updates** once. Check the matching code, sign in to DDFile in your browser with a preview-enabled account, and approve. The app can then check for updates at startup until the approval or web session expires.
+To move from 0.1.2 or 0.1.3 to the online preview, put the release's `update.json` and `DDFile-Client-windows.zip` in an `updates` folder beside your original `DDFile-Client.exe`. Open the client and select **Update now**, then **Restart**. Use **Connect updates** once. Check the matching code, sign in to DDFile in your browser with a preview-enabled account, and approve. The app can then check for updates at startup until the approval or web session expires.
 
 Keep using the original executable to launch the client. Updated releases are stored beside it and the new version becomes active after it renders its first frame.
 

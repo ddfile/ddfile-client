@@ -275,7 +275,7 @@ void CDDFileViewer::SelectArchive(int Source)
 void CDDFileViewer::AddArchiveAuthorization(IHttpRequest &Request)
 {
 	if(m_Source == 1 && !m_LoginTicket.empty())
-		Request.HeaderString("Authorization", ("Bearer " + m_LoginTicket).c_str());
+		Request.Header(("Authorization: Bearer " + m_LoginTicket).c_str());
 }
 
 void CDDFileViewer::StartLogin()

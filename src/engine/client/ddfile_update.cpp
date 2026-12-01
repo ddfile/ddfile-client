@@ -476,7 +476,9 @@ void CDDFileUpdate::Start(IHttp &Http, IStorage &Storage)
 	m_pRequest->HeaderString("Authorization", ("Bearer " + m_Proof).c_str());
 	m_pRequest->Timeout(CTimeout{5000, 180000, 1024, 15});
 	m_pRequest->MaxResponseSize(MAX_ARCHIVE);
-	m_pRequest->ExpectSha256(m_Sha256);
+	m_pRequest->SkipByFileTime(false);
+	m_pRequest->FailOnErrorStatus(false);
+	m_pRequest->ValidateBeforeOverwrite(true);
 	Http.Run(m_pRequest);
 	m_State = EState::DOWNLOADING;
 #else
@@ -515,19 +517,28 @@ void CDDFileUpdate::Tick(IHttp &Http)
 	if(!m_pRequest || !m_pRequest->Done())
 		return;
 	const auto Request = std::exchange(m_pRequest, nullptr);
-	const int Status = Request->StatusCode();
-	const bool Accepted = Request->State() == EHttpState::DONE && Status == 200;
+	const bool Finished = Request->State() == EHttpState::DONE;
+	const int Status = Finished ? Request->StatusCode() : 0;
+	const bool Accepted = Status == 200;
+	if(m_State == EState::DOWNLOADING && Finished)
+		Request->OnValidation(Accepted);
 	if(Status == 401 || Status == 403)
 	{
 		if(Pairing && Status == 401)
 			m_NextPoll = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 		else
+		{
+#if defined(DDFILE_UPDATE_FEED)
+			if(!Pairing)
+				DeleteFileW((InstallRoot() / UPDATES / PREVIEW_CREDENTIAL).c_str());
+#endif
 			RequireSignIn();
+		}
 		return;
 	}
 	if(m_State == EState::DOWNLOADING)
 	{
-		if(Accepted)
+		if(Accepted && Request->State() == EHttpState::DONE)
 			Stage(m_ArchivePath, true);
 		else
 			m_State = EState::FAILED;
