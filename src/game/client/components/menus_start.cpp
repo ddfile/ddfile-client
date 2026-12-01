@@ -263,17 +263,6 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			m_DDFileUpdate.Retry(*Http());
 	}
 #if defined(DDFILE_UPDATE_FEED)
-	else if(UpdateState == EUpdate::SIGN_IN_REQUIRED && UpdateAction(Localize("Connect updates")))
-	{
-		if(!Client()->ViewLink(m_DDFileUpdate.BeginPairing().c_str()))
-			m_DDFileUpdate.CancelPairing();
-	}
-	else if(UpdateState == EUpdate::PAIRING)
-	{
-		str_format(aNotice, sizeof(aNotice), Localize("Browser code %s"), m_DDFileUpdate.PairingCode());
-		if(UpdateAction(Localize("Cancel")))
-			m_DDFileUpdate.CancelPairing();
-	}
 	else if(UpdateState == EUpdate::UNAVAILABLE && UpdateAction(Localize("Check for updates")))
 		m_DDFileUpdate.Retry(*Http());
 #endif

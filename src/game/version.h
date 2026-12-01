@@ -28,7 +28,7 @@ extern const char *GIT_SHORTREV_HASH;
 // custom
 #define CLIENT_NAME "DDFile Client"
 #ifndef CLIENT_RELEASE_VERSION
-#define CLIENT_RELEASE_VERSION "0.1.5"
+#define CLIENT_RELEASE_VERSION "0.1.6"
 #endif
 #define CLIENT_UPDATE_VARIANT "tclient"
 #define CLIENT_STORAGE_NAME "DDFile-Client"

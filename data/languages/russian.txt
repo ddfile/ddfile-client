@@ -2739,12 +2739,6 @@ Export is available for public and local demos.
 Could not save the demo.
 == Не удалось сохранить демо.
 
-Connect updates
-== Подключить обновления
-
-Browser code %s
-== Код для браузера %s
-
 Downloading update…
 == Загрузка обновления…
 
