@@ -617,35 +617,37 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 		TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 
 		// online menus
-		Box.VSplitLeft(90.0f, &Button, &Box);
+		const bool Race = GameClient()->m_GameInfo.m_Race;
+		const float TabScale = std::clamp((Box.w - 100.0f) / (Race ? 590.0f : 500.0f), 0.75f, 1.0f);
+		Box.VSplitLeft(90.0f * TabScale, &Button, &Box);
 		static CButtonContainer s_GameButton;
 		if(DoButton_MenuTab(&s_GameButton, Localize("Game"), ActivePage == PAGE_GAME, &Button, IGraphics::CORNER_TL))
 			NewPage = PAGE_GAME;
 
-		Box.VSplitLeft(90.0f, &Button, &Box);
+		Box.VSplitLeft(90.0f * TabScale, &Button, &Box);
 		static CButtonContainer s_PlayersButton;
 		if(DoButton_MenuTab(&s_PlayersButton, Localize("Players"), ActivePage == PAGE_PLAYERS, &Button, IGraphics::CORNER_NONE))
 			NewPage = PAGE_PLAYERS;
 
-		Box.VSplitLeft(130.0f, &Button, &Box);
+		Box.VSplitLeft(130.0f * TabScale, &Button, &Box);
 		static CButtonContainer s_ServerInfoButton;
 		if(DoButton_MenuTab(&s_ServerInfoButton, Localize("Server info"), ActivePage == PAGE_SERVER_INFO, &Button, IGraphics::CORNER_NONE))
 			NewPage = PAGE_SERVER_INFO;
 
-		Box.VSplitLeft(90.0f, &Button, &Box);
+		Box.VSplitLeft(90.0f * TabScale, &Button, &Box);
 		static CButtonContainer s_NetworkButton;
 		if(DoButton_MenuTab(&s_NetworkButton, Localize("Browser"), ActivePage == PAGE_NETWORK, &Button, IGraphics::CORNER_NONE))
 			NewPage = PAGE_NETWORK;
 
-		if(GameClient()->m_GameInfo.m_Race)
+		if(Race)
 		{
-			Box.VSplitLeft(90.0f, &Button, &Box);
+			Box.VSplitLeft(90.0f * TabScale, &Button, &Box);
 			static CButtonContainer s_GhostButton;
 			if(DoButton_MenuTab(&s_GhostButton, Localize("Ghost"), ActivePage == PAGE_GHOST, &Button, IGraphics::CORNER_NONE))
 				NewPage = PAGE_GHOST;
 		}
 
-		Box.VSplitLeft(100.0f, &Button, &Box);
+		Box.VSplitLeft(100.0f * TabScale, &Button, &Box);
 		Box.VSplitLeft(4.0f, nullptr, &Box);
 		static CButtonContainer s_CallVoteButton;
 		if(DoButton_MenuTab(&s_CallVoteButton, Localize("Call vote"), ActivePage == PAGE_CALLVOTE, &Button, IGraphics::CORNER_TR))
@@ -653,21 +655,23 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 			NewPage = PAGE_CALLVOTE;
 			m_ControlPageOpening = true;
 		}
-		if(Box.w >= 64.0f)
-		{
-			Box.VSplitLeft(64.0f, &Button, &Box);
-			static CButtonContainer s_ViewerButton;
-			if(DoButton_MenuTab(&s_ViewerButton, Localize("Viewer"), 0, &Button, IGraphics::CORNER_T))
-			{
-				if(const char *pError = GameClient()->m_DDFileViewer.Open(g_Config.m_DdfileViewerDemo))
-					PopupWarning(Localize("Viewer"), pError, Localize("Ok"), 0s);
-			}
-		}
-
 		if(Box.w >= 10.0f + 33.0f + 10.0f)
 		{
 			TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 			TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
+
+			if(Box.w >= 2 * (10.0f + 33.0f) + 10.0f)
+			{
+				Box.VSplitRight(10.0f, &Box, nullptr);
+				Box.VSplitRight(33.0f, &Box, &Button);
+				static CButtonContainer s_ViewerButton;
+				if(DoButton_MenuTab(&s_ViewerButton, FontIcon::PLAY, 0, &Button, IGraphics::CORNER_T, &m_aAnimatorsSmallPage[SMALL_TAB_VIEWER]))
+				{
+					if(const char *pError = GameClient()->m_DDFileViewer.Open(g_Config.m_DdfileViewerDemo))
+						PopupWarning(Localize("Viewer"), pError, Localize("Ok"), 0s);
+				}
+				GameClient()->m_Tooltips.DoToolTip(&s_ViewerButton, &Button, Localize("Viewer"));
+			}
 
 			Box.VSplitRight(10.0f, &Box, nullptr);
 			Box.VSplitRight(33.0f, &Box, &Button);
@@ -1161,7 +1165,7 @@ void CMenus::Render()
 		}
 		else
 		{
-			RenderDemoPlayer(Screen);
+			RenderDemoPlayer(Screen, *DemoPlayer());
 		}
 		break;
 	}

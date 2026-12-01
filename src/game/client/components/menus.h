@@ -480,8 +480,8 @@ protected:
 	static bool DemoFilterChat(const void *pData, int Size, void *pUser);
 	bool FetchHeader(CDemoItem &Item);
 	void FetchAllHeaders();
-	void HandleDemoSeeking(float PositionToSeek, float TimeToSeek);
-	void RenderDemoPlayer(CUIRect MainView);
+	void HandleDemoSeeking(IDemoPlayer &Player, float PositionToSeek, float TimeToSeek);
+	void StepDemoTick(IDemoPlayer &Player, IDemoPlayer::ETickOffset TickOffset);
 	void RenderDemoPlayerSliceSavePopup(CUIRect MainView);
 	bool m_DemoBrowserListInitialized = false;
 	void RenderDemoBrowser(CUIRect MainView);
@@ -747,6 +747,7 @@ public:
 		SMALL_TAB_SETTINGS,
 		SMALL_TAB_EDITOR,
 		SMALL_TAB_DEMOBUTTON,
+		SMALL_TAB_VIEWER,
 		SMALL_TAB_SERVER,
 		SMALL_TAB_BROWSER_FILTER,
 		SMALL_TAB_BROWSER_INFO,
@@ -766,6 +767,7 @@ public:
 	void DemolistPopulate();
 	void RefreshFilteredDemos();
 	void DemoSeekTick(IDemoPlayer::ETickOffset TickOffset);
+	bool RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGameViewer = false);
 	bool m_Dummy;
 
 	const char *GetCurrentDemoFolder() const { return m_aCurrentDemoFolder; }

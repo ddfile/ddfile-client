@@ -57,7 +57,9 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
 	void FindStartPosition();
-	void RenderToolbar();
+	void RenderDemoScene();
+	void RenderPlaybackUi();
+	void RenderArchiveLinks();
 	void OnDemoPlayerSnapshot(void *pData, int Size) override;
 	void OnDemoPlayerMessage(void *pData, int Size) override;
 	vec2 CharacterPosition(int Id) const;

@@ -267,6 +267,8 @@ void CDDFileViewer::Close()
 	m_StartedNearPosition = false;
 	if(!WasActive)
 		return;
+	Ui()->ClosePopupMenus();
+	Ui()->SetHotItem(nullptr);
 	Ui()->SetActiveItem(nullptr);
 	Ui()->ClearHotkeys();
 	ReleaseGameInput();
@@ -301,30 +303,10 @@ bool CDDFileViewer::OnInput(const IInput::CEvent &Event)
 {
 	if(!Active())
 		return false;
-	if(Event.m_Flags & IInput::FLAG_PRESS)
+	if((Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
 	{
-		if(Event.m_Key == KEY_ESCAPE)
-		{
-			Close();
-			return true;
-		}
-		if(m_pPlayer && !m_EntryPosition && Event.m_Key == KEY_SPACE)
-		{
-			if(m_pPlayer->BaseInfo()->m_Paused)
-				m_pPlayer->Unpause();
-			else
-				m_pPlayer->Pause();
-		}
-		else if(m_pPlayer && !m_EntryPosition && (Event.m_Key == KEY_LEFT || Event.m_Key == KEY_RIGHT))
-			m_pPlayer->SeekTime(Event.m_Key == KEY_LEFT ? -5.0f : 5.0f);
-		else if(m_pPlayer && !m_EntryPosition && Event.m_Key == KEY_HOME)
-		{
-			if(m_pPlayer->SetPos(m_pPlayer->BaseInfo()->m_FirstTick))
-			{
-				m_StartedNearPosition = false;
-				m_pPlayer->Unpause();
-			}
-		}
+		Close();
+		return true;
 	}
 	Ui()->OnInput(Event);
 	return true;
@@ -437,18 +419,14 @@ void CDDFileViewer::OnRender()
 	if(!Active())
 		return;
 	const CScreenRect SavedScreen = Graphics()->GetScreen();
-	if(!m_pPlayer || m_EntryPosition)
-	{
-		Ui()->MapScreen();
-		CUIRect Screen = *Ui()->Screen();
-		Screen.Draw(ColorRGBA(0.07f, 0.08f, 0.10f, 1.0f), IGraphics::CORNER_NONE, 0.0f);
-		const char *pStatus = m_pPlayer ? Localize("Finding your position in the demo…") :
-						 m_ArchiveRunIndex < 0 ? Localize("Finding a demo in the DDFile archive…") : Localize("Downloading the demo…");
-		Ui()->DoLabel(&Screen, pStatus, 14.0f, TEXTALIGN_MC);
-		RenderToolbar();
-		Graphics()->MapScreen(SavedScreen);
-		return;
-	}
+	if(m_pPlayer && !m_EntryPosition)
+		RenderDemoScene();
+	RenderPlaybackUi();
+	Graphics()->MapScreen(SavedScreen);
+}
+
+void CDDFileViewer::RenderDemoScene()
+{
 	int Focus = RecordedPlayer();
 	if(Focus < 0 || !m_Current.m_aCharacters[Focus])
 	{
@@ -475,58 +453,69 @@ void CDDFileViewer::OnRender()
 		}
 	}
 	GameClient()->m_MapLayersForeground.RenderAt(Center, 1.0f);
-	Ui()->MapScreen();
-	const auto *pInfo = m_pPlayer->BaseInfo();
-	char aStatus[128];
-	str_format(aStatus, sizeof(aStatus), "Viewer   %d / %d s   |   Space: pause   Arrows: seek   Home: start",
-		std::max(0, pInfo->m_CurrentTick - pInfo->m_FirstTick) / SERVER_TICK_SPEED,
-		std::max(0, pInfo->m_LastTick - pInfo->m_FirstTick) / SERVER_TICK_SPEED);
-	const float StatusWidth = TextRender()->TextWidth(9.0f, aStatus) + 12.0f;
-	Graphics()->DrawRect(10.0f, 10.0f, StatusWidth, 20.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.7f), IGraphics::CORNER_ALL, 4.0f);
-	TextRender()->Text(16.0f, 15.0f, 9.0f, aStatus);
-	if(m_StartedNearPosition)
-	{
-		const char *pLabel = Localize("Started near your position");
-		const float Width = TextRender()->TextWidth(8.0f, pLabel) + 12.0f;
-		Graphics()->DrawRect(10.0f, 35.0f, Width, 16.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.7f), IGraphics::CORNER_ALL, 4.0f);
-		TextRender()->Text(16.0f, 39.0f, 8.0f, pLabel);
-	}
-	RenderToolbar();
-	Graphics()->MapScreen(SavedScreen);
 }
 
-void CDDFileViewer::RenderToolbar()
+void CDDFileViewer::RenderPlaybackUi()
 {
+	Ui()->MapScreen();
 	Ui()->StartCheck();
+	Ui()->SetMouseSlow(false);
 	Ui()->Update();
-	CUIRect Bar, Remaining, Button;
-	Ui()->Screen()->HSplitBottom(38.0f, nullptr, &Bar);
-	Bar.Draw(ColorRGBA(0.05f, 0.06f, 0.07f, 0.88f), IGraphics::CORNER_NONE, 0.0f);
-	Bar.Margin(7.0f, &Remaining);
-	Remaining.VSplitRight(72.0f, &Remaining, &Button);
-	static CButtonContainer s_Return;
+	bool Return;
 	auto &Menus = GameClient()->m_Menus;
-	const bool Return = Menus.DoButton_Menu(&s_Return, Localize("Return (Esc)"), 0, &Button);
-	if(m_pPlayer && !m_EntryPosition && m_ArchiveRunIndex >= 0)
+	CUIRect Screen = *Ui()->Screen();
+	if(m_pPlayer && !m_EntryPosition)
 	{
-		const auto &Run = m_aArchiveRuns[m_ArchiveRunIndex];
-		const float Width = std::min(105.0f, (Remaining.w - 15.0f) / 3.0f);
-		auto DrawLink = [&](CButtonContainer &Id, const char *pLabel, const std::string &Url) {
-			if(Url.empty())
-				return;
-			Remaining.VSplitLeft(Width, &Button, &Remaining);
-			Remaining.VSplitLeft(5.0f, nullptr, &Remaining);
-			if(Menus.DoButton_Menu(&Id, pLabel, 0, &Button))
-				Client()->ViewLink(Url.c_str());
-		};
-		static CButtonContainer s_Archive, s_Original, s_Comparison;
-		DrawLink(s_Archive, Localize("Player demos"), Run.m_Archive);
-		DrawLink(s_Original, Localize("DDNet original"), std::string("https://ddnet.org/watch/?uuid=") + Run.m_aId);
-		DrawLink(s_Comparison, Localize("Comparison"), Run.m_Comparison);
+		Return = Menus.RenderDemoPlayer(Screen, *m_pPlayer, true);
+		if(!Return && m_ArchiveRunIndex >= 0)
+			RenderArchiveLinks();
+		if(!Return && m_StartedNearPosition)
+		{
+			const char *pLabel = Localize("Started near your position");
+			const float Width = TextRender()->TextWidth(9.0f, pLabel) + 12.0f;
+			Graphics()->DrawRect(10.0f, 10.0f, Width, 20.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.7f), IGraphics::CORNER_ALL, 4.0f);
+			TextRender()->Text(16.0f, 15.0f, 9.0f, pLabel);
+		}
 	}
+	else
+	{
+		Screen.Draw(ColorRGBA(0.07f, 0.08f, 0.10f, 1.0f), IGraphics::CORNER_NONE, 0.0f);
+		const char *pStatus = m_pPlayer ? Localize("Finding your position in the demo…") :
+						 m_ArchiveRunIndex < 0 ? Localize("Finding a demo in the DDFile archive…") : Localize("Downloading the demo…");
+		Ui()->DoLabel(&Screen, pStatus, 14.0f, TEXTALIGN_MC);
+		CUIRect Button;
+		Screen.Margin(10.0f, &Button);
+		Button.HSplitBottom(24.0f, nullptr, &Button);
+		Button.VSplitRight(100.0f, nullptr, &Button);
+		static CButtonContainer s_Return;
+		Return = Menus.DoButton_Menu(&s_Return, Localize("Return (Esc)"), 0, &Button);
+	}
+	Ui()->RenderPopupMenus();
+	GameClient()->m_Tooltips.OnRender();
 	RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
 	Ui()->FinishCheck();
 	Ui()->ClearHotkeys();
 	if(Return)
 		Close();
+}
+
+void CDDFileViewer::RenderArchiveLinks()
+{
+	const auto &Run = m_aArchiveRuns[m_ArchiveRunIndex];
+	CUIRect Remaining, Button;
+	Ui()->Screen()->Margin(10.0f, &Remaining);
+	Remaining.HSplitTop(24.0f, &Remaining, nullptr);
+	const float Width = std::min(105.0f, (Remaining.w - 15.0f) / 3.0f);
+	auto DrawLink = [&](CButtonContainer &Id, const char *pLabel, const std::string &Url) {
+		if(Url.empty())
+			return;
+		Remaining.VSplitRight(Width, &Remaining, &Button);
+		Remaining.VSplitRight(5.0f, &Remaining, nullptr);
+		if(GameClient()->m_Menus.DoButton_Menu(&Id, pLabel, 0, &Button))
+			Client()->ViewLink(Url.c_str());
+	};
+	static CButtonContainer s_Archive, s_Original, s_Comparison;
+	DrawLink(s_Comparison, Localize("Comparison"), Run.m_Comparison);
+	DrawLink(s_Original, Localize("DDNet original"), std::string("https://ddnet.org/watch/?uuid=") + Run.m_aId);
+	DrawLink(s_Archive, Localize("Player demos"), Run.m_Archive);
 }
