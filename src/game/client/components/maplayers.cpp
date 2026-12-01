@@ -56,7 +56,7 @@ void CMapLayers::OnRender()
 	RenderAt(GetCurCamera()->m_Center, GetCurCamera()->m_Zoom);
 }
 
-void CMapLayers::RenderAt(vec2 Center, float Zoom)
+void CMapLayers::RenderAt(vec2 Center, float Zoom, std::optional<std::chrono::nanoseconds> RecordedTime)
 {
 	// dynamic parameters for ingame rendering
 	m_Params.m_EntityOverlayVal = m_Type == RENDERTYPE_FULL_DESIGN ? 0 : g_Config.m_ClOverlayEntities;
@@ -68,5 +68,7 @@ void CMapLayers::RenderAt(vec2 Center, float Zoom)
 	m_Params.m_DebugRenderClusterClips = g_Config.m_DbgRenderClusterClips;
 	m_Params.m_DebugRenderTileClips = g_Config.m_DbgRenderTileClips;
 
+	m_EnvEvaluator.SetRecordedTime(RecordedTime);
 	m_MapRenderer.Render(m_Params);
+	m_EnvEvaluator.SetRecordedTime(std::nullopt);
 }

@@ -9,21 +9,41 @@
 #include <generated/protocol.h>
 
 #include <game/client/component.h>
+#include <game/client/laser_data.h>
+#include <game/client/pickup_data.h>
+#include <game/client/projectile_data.h>
 
 #include <array>
 #include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 class IHttpRequest;
 
 class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 {
+	struct CAppearance
+	{
+		char m_aSkin[MAX_SKIN_LENGTH] = "default";
+		bool m_CustomColors = false;
+		int m_BodyColor = 0;
+		int m_FeetColor = 0;
+		bool m_Frozen = false;
+		bool m_Inactive = false;
+	};
+
 	struct CFrame
 	{
 		std::array<std::optional<CNetObj_Character>, MAX_CLIENTS> m_aCharacters;
+		std::array<CAppearance, MAX_CLIENTS> m_aAppearance;
+		std::vector<std::pair<int, CProjectileData>> m_vProjectiles;
+		std::vector<std::pair<int, CPickupData>> m_vPickups;
+		std::vector<CLaserData> m_vLasers;
 		int m_LocalId = -1;
+		std::optional<int> m_RoundStartTick;
 	};
 
 	struct CArchiveRun
@@ -35,6 +55,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	};
 
 	CSnapshotDelta m_Delta;
+	CNetObjHandler m_NetObjects;
 	std::unique_ptr<CDemoPlayer> m_pPlayer;
 	CFrame m_Current;
 	CFrame m_Previous;
@@ -62,6 +83,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void RenderArchiveLinks();
 	void OnDemoPlayerSnapshot(void *pData, int Size) override;
 	void OnDemoPlayerMessage(void *pData, int Size) override;
+	const CNetObj_Character &PreviousCharacter(int Id) const;
 	vec2 CharacterPosition(int Id) const;
 	void ReleaseGameInput();
 

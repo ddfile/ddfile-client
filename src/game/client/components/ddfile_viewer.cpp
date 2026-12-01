@@ -1,7 +1,6 @@
 #include "ddfile_viewer.h"
 
 #include <base/log.h>
-#include <base/mem.h>
 #include <base/process.h>
 #include <base/time.h>
 
@@ -9,17 +8,17 @@
 #include <engine/graphics.h>
 #include <engine/http.h>
 #include <engine/shared/config.h>
+#include <engine/shared/packer.h>
 #include <engine/storage.h>
 #include <engine/textrender.h>
 
-#include <game/client/animstate.h>
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
+#include <game/gamecore.h>
 #include <game/localization.h>
 #include <game/version.h>
 
 #include <algorithm>
-#include <cmath>
 #include <ctime>
 #include <string_view>
 #include <utility>
@@ -30,6 +29,8 @@ constexpr const char *VIEWER_API = "https://ddfile.tw/api/viewer";
 constexpr const char *VIEWER_CACHE = "ddfile-viewer";
 constexpr int64_t MAX_DEMO_BYTES = 64 * 1024 * 1024;
 constexpr float MAX_POSITION_DISTANCE = 3.0f * 32.0f;
+// Stay within the exact float range used by world rendering and collision.
+constexpr int MAX_SCENE_COORDINATE = 1 << 23;
 
 std::string BrowserLink(const json_value &Value, std::string_view Prefix)
 {
@@ -44,9 +45,8 @@ std::string BrowserLink(const json_value &Value, std::string_view Prefix)
 
 void CDDFileViewer::OnInit()
 {
-	CNetObjHandler Handler;
 	for(int Type = 0; Type < NUM_NETOBJTYPES; ++Type)
-		m_Delta.SetStaticsize(Type, Handler.GetObjSize(Type));
+		m_Delta.SetStaticsize(Type, m_NetObjects.GetObjSize(Type));
 	Storage()->ListDirectoryInfo(IStorage::TYPE_SAVE, VIEWER_CACHE, [](const CFsFileInfo *pInfo, int IsDir, int Type, void *pUser) {
 		if(!IsDir && pInfo->m_TimeModified > 0 && pInfo->m_TimeModified < std::time(nullptr) - 24 * 60 * 60 &&
 			str_startswith(pInfo->m_pName, "preview-") && (str_endswith(pInfo->m_pName, ".demo") || str_endswith(pInfo->m_pName, ".tmp")))
@@ -326,28 +326,87 @@ void CDDFileViewer::OnDemoPlayerSnapshot(void *pData, int Size)
 	const auto *pSnapshot = static_cast<const CSnapshot *>(pData);
 	if(!pSnapshot->IsValid(Size))
 		return;
-	m_Previous = m_Current;
-	m_Current = {};
+	std::swap(m_Previous, m_Current);
+	m_Current.m_aCharacters = {};
+	m_Current.m_aAppearance = {};
+	m_Current.m_vProjectiles.clear();
+	m_Current.m_vPickups.clear();
+	m_Current.m_vLasers.clear();
+	m_Current.m_LocalId = -1;
+	m_Current.m_RoundStartTick.reset();
+	CUnpacker Unpacker;
 	for(int i = 0; i < pSnapshot->NumItems(); ++i)
 	{
 		const auto *pItem = pSnapshot->GetItem(i);
 		const int Id = pItem->Id();
-		if(Id >= MAX_CLIENTS)
+		// Position matching only needs tees and the recording client's ID.
+		if(m_EntryPosition && pItem->InternalType() != NETOBJTYPE_CHARACTER && pItem->InternalType() != NETOBJTYPE_PLAYERINFO)
 			continue;
-		if(pItem->InternalType() == NETOBJTYPE_CHARACTER && pSnapshot->GetItemSize(i) == sizeof(CNetObj_Character))
+		const int Type = pSnapshot->GetItemType(i);
+		if(Type <= 0)
+			continue;
+		Unpacker.Reset(pItem->Data(), pSnapshot->GetItemSize(i));
+		const void *pObject = m_NetObjects.SecureUnpackObj(Type, &Unpacker);
+		if(!pObject)
+			continue;
+		if(Id < MAX_CLIENTS)
 		{
-			CNetObj_Character Character;
-			mem_copy(&Character, pItem->Data(), sizeof(Character));
-			m_Current.m_aCharacters[Id] = Character;
+			auto &Appearance = m_Current.m_aAppearance[Id];
+			switch(Type)
+			{
+			case NETOBJTYPE_CHARACTER:
+			{
+				const auto &Character = *static_cast<const CNetObj_Character *>(pObject);
+				if(in_range(Character.m_X, -MAX_SCENE_COORDINATE, MAX_SCENE_COORDINATE) &&
+					in_range(Character.m_Y, -MAX_SCENE_COORDINATE, MAX_SCENE_COORDINATE))
+					m_Current.m_aCharacters[Id] = Character;
+				break;
+			}
+			case NETOBJTYPE_PLAYERINFO:
+				if(static_cast<const CNetObj_PlayerInfo *>(pObject)->m_Local)
+					m_Current.m_LocalId = Id;
+				break;
+			case NETOBJTYPE_CLIENTINFO:
+			{
+				const auto &Info = *static_cast<const CNetObj_ClientInfo *>(pObject);
+				IntsToStr(Info.m_aSkin, std::size(Info.m_aSkin), Appearance.m_aSkin, sizeof(Appearance.m_aSkin));
+				if(!CSkin::IsValidName(Appearance.m_aSkin))
+					str_copy(Appearance.m_aSkin, "default");
+				Appearance.m_CustomColors = Info.m_UseCustomColor != 0;
+				Appearance.m_BodyColor = Info.m_ColorBody;
+				Appearance.m_FeetColor = Info.m_ColorFeet;
+				break;
+			}
+			case NETOBJTYPE_DDNETCHARACTER:
+				Appearance.m_Frozen = static_cast<const CNetObj_DDNetCharacter *>(pObject)->m_FreezeEnd != 0;
+				break;
+			case NETOBJTYPE_DDNETPLAYER:
+				Appearance.m_Inactive = (static_cast<const CNetObj_DDNetPlayer *>(pObject)->m_Flags & (EXPLAYERFLAG_AFK | EXPLAYERFLAG_PAUSED)) != 0;
+				break;
+			}
 		}
-		else if(pItem->InternalType() == NETOBJTYPE_PLAYERINFO && pSnapshot->GetItemSize(i) == sizeof(CNetObj_PlayerInfo))
+
+		switch(Type)
 		{
-			CNetObj_PlayerInfo PlayerInfo;
-			mem_copy(&PlayerInfo, pItem->Data(), sizeof(PlayerInfo));
-			if(PlayerInfo.m_Local)
-				m_Current.m_LocalId = Id;
+		case NETOBJTYPE_GAMEINFO:
+			m_Current.m_RoundStartTick = static_cast<const CNetObj_GameInfo *>(pObject)->m_RoundStartTick;
+			break;
+		case NETOBJTYPE_PROJECTILE:
+		case NETOBJTYPE_DDRACEPROJECTILE:
+		case NETOBJTYPE_DDNETPROJECTILE:
+			m_Current.m_vProjectiles.emplace_back(Id, ExtractProjectileInfo(Type, pObject, nullptr, nullptr));
+			break;
+		case NETOBJTYPE_PICKUP:
+		case NETOBJTYPE_DDNETPICKUP:
+			m_Current.m_vPickups.emplace_back(pItem->Key(), ExtractPickupInfo(Type, pObject, nullptr));
+			break;
+		case NETOBJTYPE_LASER:
+		case NETOBJTYPE_DDNETLASER:
+			m_Current.m_vLasers.push_back(ExtractLaserInfo(Type, pObject, nullptr, nullptr));
+			break;
 		}
 	}
+	std::sort(m_Current.m_vPickups.begin(), m_Current.m_vPickups.end(), [](const auto &A, const auto &B) { return A.first < B.first; });
 }
 
 void CDDFileViewer::OnDemoPlayerMessage(void *pData, int Size)
@@ -355,17 +414,20 @@ void CDDFileViewer::OnDemoPlayerMessage(void *pData, int Size)
 	// Only replay geometry enters this view. Demo chat and game events stay isolated.
 }
 
+const CNetObj_Character &CDDFileViewer::PreviousCharacter(int Id) const
+{
+	const auto &Current = *m_Current.m_aCharacters[Id];
+	const auto &Previous = m_Previous.m_aCharacters[Id];
+	if(Previous && distance(vec2(Previous->m_X, Previous->m_Y), vec2(Current.m_X, Current.m_Y)) <= 128.0f)
+		return *Previous;
+	return Current;
+}
+
 vec2 CDDFileViewer::CharacterPosition(int Id) const
 {
 	const auto &Current = *m_Current.m_aCharacters[Id];
-	const vec2 Position(Current.m_X, Current.m_Y);
-	const auto &Previous = m_Previous.m_aCharacters[Id];
-	if(!Previous)
-		return Position;
-	const vec2 Old(Previous->m_X, Previous->m_Y);
-	if(distance(Old, Position) > 128.0f)
-		return Position;
-	return mix(Old, Position, std::clamp(m_pPlayer->Info()->m_IntraTick, 0.0f, 1.0f));
+	const auto &Previous = PreviousCharacter(Id);
+	return mix(vec2(Previous.m_X, Previous.m_Y), vec2(Current.m_X, Current.m_Y), std::clamp(m_pPlayer->Info()->m_IntraTick, 0.0f, 1.0f));
 }
 
 int CDDFileViewer::RecordedPlayer() const
@@ -436,23 +498,76 @@ void CDDFileViewer::RenderDemoScene()
 				Focus = Id;
 	}
 	const vec2 Center = Focus < 0 ? GameClient()->m_Camera.m_Center : CharacterPosition(Focus);
-	GameClient()->m_MapLayersBackground.RenderAt(Center, 1.0f);
-	Graphics()->MapScreen(Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), 1.0f));
-	if(const CSkin *pSkin = GameClient()->m_Skins.Find("default"))
+	const auto &Playback = *m_pPlayer->Info();
+	const float Intra = std::clamp(Playback.m_IntraTick, 0.0f, 1.0f);
+	const float Tick = mix((float)Playback.m_PreviousTick, (float)Playback.m_Info.m_CurrentTick, Intra);
+	constexpr float TickSpeed = static_cast<float>(SERVER_TICK_SPEED);
+	const float Time = std::max(0.0f, Tick - Playback.m_Info.m_FirstTick) / TickSpeed;
+	const float MapSeconds = (Tick - m_Current.m_RoundStartTick.value_or(Playback.m_Info.m_FirstTick)) / TickSpeed;
+	const auto MapTime = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<float>(MapSeconds));
+	GameClient()->m_MapLayersBackground.RenderAt(Center, 1.0f, MapTime);
+	const CScreenRect Screen = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), 1.0f);
+	Graphics()->MapScreen(Screen);
+	auto &Items = GameClient()->m_Items;
+	for(const auto &[Id, Projectile] : m_Current.m_vProjectiles)
+		Items.RenderRecordedProjectile(Projectile, Id, Screen, Tick);
+	for(const auto &[Id, Pickup] : m_Current.m_vPickups)
 	{
-		CTeeRenderInfo RenderInfo;
-		RenderInfo.Apply(pSkin);
+		const auto &Previous = m_Previous.m_vPickups;
+		const auto It = std::lower_bound(Previous.begin(), Previous.end(), Id, [](const auto &Item, int Key) { return Item.first < Key; });
+		const auto Pos = It != Previous.end() && It->first == Id ? mix(It->second.m_Pos, Pickup.m_Pos, Intra) : Pickup.m_Pos;
+		if(Screen.Inside(Pos))
+			Items.RenderRecordedPickup(Pickup, Pos, Time);
+	}
+	for(const auto &Laser : m_Current.m_vLasers)
+		Items.RenderRecordedLaser(Laser, Screen, Tick);
+
+	auto &Players = GameClient()->m_Players;
+	std::vector<std::pair<int, CTeeRenderInfo>> vTees;
+	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
+	{
+		if(!m_Current.m_aCharacters[Id])
+			continue;
+		const auto &Character = *m_Current.m_aCharacters[Id];
+		const auto &Appearance = m_Current.m_aAppearance[Id];
+		auto &RenderInfo = vTees.emplace_back(Id, CTeeRenderInfo{}).second;
+		RenderInfo.Apply(GameClient()->m_Skins.Find(Appearance.m_aSkin));
+		RenderInfo.ApplyColors(Appearance.m_CustomColors, Appearance.m_BodyColor, Appearance.m_FeetColor);
 		RenderInfo.m_Size = 64.0f;
-		for(int Id = 0; Id < MAX_CLIENTS; ++Id)
+		if(Appearance.m_Frozen)
+			RenderInfo.m_TeeRenderFlags |= TEE_NO_WEAPON;
+		if(g_Config.m_ClShowNinja && (Appearance.m_Frozen || Character.m_Weapon == WEAPON_NINJA))
 		{
-			if(const auto &Character = m_Current.m_aCharacters[Id])
-			{
-				const float Angle = Character->m_Angle / 256.0f;
-				RenderTools()->RenderTee(CAnimState::GetIdle(), &RenderInfo, EMOTE_NORMAL, vec2(std::cos(Angle), std::sin(Angle)), CharacterPosition(Id));
-			}
+			RenderInfo.ApplySkin(Players.NinjaTeeRenderInfo()->TeeRenderInfo());
+			RenderInfo.ApplyColors(false, 0, 0);
 		}
 	}
-	GameClient()->m_MapLayersForeground.RenderAt(Center, 1.0f);
+	for(const auto &[Id, RenderInfo] : vTees)
+	{
+		const auto &Character = *m_Current.m_aCharacters[Id];
+		if(Character.m_HookState <= 0)
+			continue;
+		vec2 HookPos(Character.m_HookX, Character.m_HookY);
+		const int Hooked = Character.m_HookedPlayer;
+		if(Hooked >= 0 && Hooked < MAX_CLIENTS && m_Current.m_aCharacters[Hooked])
+			HookPos = CharacterPosition(Hooked);
+		else
+		{
+			const auto &Previous = PreviousCharacter(Id);
+			if(Previous.m_HookState > 0 && Previous.m_HookedPlayer == Hooked)
+				HookPos = mix(vec2(Previous.m_HookX, Previous.m_HookY), HookPos, Intra);
+		}
+		Players.RenderRecordedHook(Screen, RenderInfo, CharacterPosition(Id), HookPos);
+	}
+	for(const auto &[Id, RenderInfo] : vTees)
+	{
+		const auto &Character = *m_Current.m_aCharacters[Id];
+		const float AttackTime = std::max(0.0f, Tick - Character.m_AttackTick) / TickSpeed;
+		Players.RenderRecordedTee(Screen, PreviousCharacter(Id), Character, RenderInfo, Intra, AttackTime, m_Current.m_aAppearance[Id].m_Inactive);
+	}
+	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	Graphics()->QuadsSetRotation(0);
+	GameClient()->m_MapLayersForeground.RenderAt(Center, 1.0f, MapTime);
 }
 
 void CDDFileViewer::RenderPlaybackUi()
