@@ -143,7 +143,7 @@ namespace
 		return true;
 	}
 
-	bool VerifyManifest(std::string_view Payload, std::array<unsigned char, 64> &Signature)
+bool VerifyManifest(std::string_view Payload, unsigned char *pSignature)
 	{
 		struct
 		{
@@ -161,7 +161,7 @@ namespace
 					      reinterpret_cast<PUCHAR>(&Public), sizeof(Public), 0) >= 0;
 		auto Hash = sha256(Payload.data(), Payload.size());
 		const bool Verified = Imported && BCryptVerifySignature(Key, nullptr, Hash.data, sizeof(Hash.data),
-							  Signature.data(), Signature.size(), 0) >= 0;
+									   pSignature, 64, 0) >= 0;
 		if(Key)
 			BCryptDestroyKey(Key);
 		BCryptCloseAlgorithmProvider(Algorithm, 0);
@@ -265,10 +265,11 @@ bool CDDFileUpdate::ReadManifest(const unsigned char *pData, size_t Size)
 	if(Payload.type != json_string || Signature.type != json_string)
 		return false;
 	std::array<char, MAX_MANIFEST> Buffer{};
-	std::array<unsigned char, 64> SignatureBytes{};
+	// The base64 decoder reserves space for the padding before decoding.
+	std::array<unsigned char, 66> SignatureBytes{};
 	const int Length = str_base64_decode(Buffer.data(), Buffer.size(), Payload.u.string.ptr);
-	if(Length <= 0 || str_base64_decode(SignatureBytes.data(), SignatureBytes.size(), Signature.u.string.ptr) != (int)SignatureBytes.size() ||
-		!VerifyManifest(std::string_view(Buffer.data(), Length), SignatureBytes))
+	if(Length <= 0 || str_base64_decode(SignatureBytes.data(), SignatureBytes.size(), Signature.u.string.ptr) != 64 ||
+		!VerifyManifest(std::string_view(Buffer.data(), Length), SignatureBytes.data()))
 		return false;
 
 	const std::unique_ptr<json_value, decltype(&json_value_free)> pManifest(JsonParse(Buffer.data(), Length), json_value_free);
