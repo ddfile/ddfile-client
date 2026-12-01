@@ -1,6 +1,8 @@
 # DDFile Client
 
-A TClient fork for testing the DDFile Viewer in-game. The Viewer opens a public DDNet recording for your current map. When the recording uses the live map version, it looks for the point closest to your tee.
+DDFile Client is an experimental in-game Viewer build, currently based on TClient. It gives players a way to test the Viewer and helps prepare it for integration into DDNet-based clients.
+
+The Viewer opens a public DDNet recording for your current map. When the recording uses the live map version, it looks for the point closest to your tee.
 
 ## Install the Windows preview
 
@@ -9,6 +11,8 @@ A TClient fork for testing the DDFile Viewer in-game. The Viewer opens a public 
 3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Press **Esc** again to return to the game.
 
 Settings and cache use `%APPDATA%\DDFile-Client`. The public Viewer works without signing in. Use the Rank and Teamrank buttons to switch when distinct recordings are available. Replays of an older version start at the beginning on the map embedded in the recording.
+
+To bring over settings from DDNet or TClient, close DDFile Client and back up its two settings files. Copy `settings_ddnet.cfg` (including keybinds) and, if available, `settings_tclient.cfg` from `%APPDATA%\DDNet` into `%APPDATA%\DDFile-Client`. The profile directory takes priority over files beside the executable.
 
 ## Update a private preview
 
