@@ -4,6 +4,7 @@
 
 #include <base/hash_ctxt.h>
 #include <base/log.h>
+#include <base/secure.h>
 #include <base/str.h>
 #include <base/windows.h>
 
@@ -18,6 +19,7 @@
 // BCrypt declarations use Windows typedefs.
 // clang-format off
 #include <bcrypt.h>
+#include <wincrypt.h>
 // clang-format on
 
 #include <array>
@@ -38,6 +40,7 @@ namespace
 	constexpr auto CHANNEL = CLIENT_UPDATE_VARIANT "/windows-x64";
 #if defined(DDFILE_UPDATE_FEED)
 	constexpr auto FEED = DDFILE_UPDATE_FEED "/" CLIENT_UPDATE_VARIANT "/windows-x64/";
+	constexpr auto PREVIEW_CREDENTIAL = L"preview-access";
 #endif
 	constexpr auto MAX_MANIFEST = 8192u;
 	constexpr auto MAX_ARCHIVE = 256 * 1024 * 1024;
@@ -213,6 +216,50 @@ bool VerifyManifest(std::string_view Payload, unsigned char *pSignature)
 		return bool(Stream);
 	}
 
+#if defined(DDFILE_UPDATE_FEED)
+	DATA_BLOB Blob(std::string_view Data)
+	{
+		return {static_cast<DWORD>(Data.size()), reinterpret_cast<BYTE *>(const_cast<char *>(Data.data()))};
+	}
+
+	std::string LoadPreviewProof()
+	{
+		const auto Credential = InstallRoot() / UPDATES / PREVIEW_CREDENTIAL;
+		if(!IsOrdinary(Credential, false))
+			return {};
+		const auto Encrypted = ReadSmall(Credential, 4096);
+		if(!Encrypted)
+			return {};
+		auto Input = Blob(*Encrypted);
+		DATA_BLOB Output{};
+		if(!CryptUnprotectData(&Input, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &Output))
+			return {};
+		std::string Proof(reinterpret_cast<const char *>(Output.pbData), Output.cbData);
+		LocalFree(Output.pbData);
+		if(Proof.size() != 64 || Proof.find_first_not_of("0123456789abcdef") != std::string::npos)
+			Proof.clear();
+		return Proof;
+	}
+
+	void StorePreviewProof(std::string_view Proof)
+	{
+		const auto Root = InstallRoot() / UPDATES;
+		std::error_code Error;
+		fs::create_directory(Root, Error);
+		if(Error || !IsOrdinary(Root, true))
+			return;
+		auto Input = Blob(Proof);
+		DATA_BLOB Output{};
+		if(!CryptProtectData(&Input, L"DDFile Client preview updates", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &Output))
+			return;
+		const auto Temporary = Root / ("preview-" + UniqueSuffix() + ".tmp");
+		const bool Written = WriteMarker(Temporary, {reinterpret_cast<const char *>(Output.pbData), Output.cbData});
+		LocalFree(Output.pbData);
+		if(!Written || !MoveFileExW(Temporary.c_str(), (Root / PREVIEW_CREDENTIAL).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+			DeleteFileW(Temporary.c_str());
+	}
+#endif
+
 	fs::path StageArchive(const fs::path &Package, bool RemovePackage, const std::string &Version, const SHA256_DIGEST &Hash)
 	{
 		std::error_code Error;
@@ -314,25 +361,94 @@ void CDDFileUpdate::Retry(IHttp &Http)
 	return;
 #endif
 	const auto Inbox = InstallRoot() / L"updates" / L"update.json";
+	m_HasLocalManifest = false;
+	m_FromInbox = false;
 	if(const auto Manifest = ReadSmall(Inbox, MAX_MANIFEST))
 	{
-		m_FromInbox = true;
-		if(!ReadManifest(reinterpret_cast<const unsigned char *>(Manifest->data()), Manifest->size()))
+		if(ReadManifest(reinterpret_cast<const unsigned char *>(Manifest->data()), Manifest->size()))
+		{
+			m_HasLocalManifest = true;
+			if(m_State == EState::AVAILABLE)
+			{
+				m_FromInbox = true;
+				return;
+			}
+		}
+		else
+		{
 			m_State = EState::FAILED;
+			return;
+		}
+	}
+#if defined(DDFILE_UPDATE_FEED)
+	if(!m_ProofLoaded)
+	{
+		m_Proof = LoadPreviewProof();
+		m_ProofLoaded = true;
+	}
+	if(m_Proof.empty())
+	{
+		m_State = EState::SIGN_IN_REQUIRED;
 		return;
 	}
-	m_FromInbox = false;
+	m_State = EState::CHECKING;
+	CheckFeed(Http);
+#else
+	(void)Http;
+	if(!m_HasLocalManifest)
+		m_State = EState::UNAVAILABLE;
+#endif
+}
+
+void CDDFileUpdate::CheckFeed(IHttp &Http)
+{
 #if defined(DDFILE_UPDATE_FEED)
 	const std::string Url = std::string(FEED) + "manifest.json";
 	m_pRequest = HttpGet(Url.c_str());
+	m_pRequest->HeaderString("Authorization", ("Bearer " + m_Proof).c_str());
 	m_pRequest->Timeout(CTimeout{2500, 6000, 0, 0});
 	m_pRequest->MaxResponseSize(MAX_MANIFEST);
+	m_pRequest->FailOnErrorStatus(false);
 	Http.Run(m_pRequest);
-	m_State = EState::CHECKING;
 #else
 	(void)Http;
-	m_State = EState::UNAVAILABLE;
 #endif
+}
+
+std::string CDDFileUpdate::BeginPairing()
+{
+#if defined(DDFILE_UPDATE_FEED)
+	SHA256_DIGEST Random;
+	secure_random_fill(Random.data, sizeof(Random.data));
+	char aProof[SHA256_MAXSTRSIZE];
+	sha256_str(Random, aProof, sizeof(aProof));
+	m_Proof = aProof;
+	char aChallenge[SHA256_MAXSTRSIZE];
+	sha256_str(sha256(m_Proof.data(), m_Proof.size()), aChallenge, sizeof(aChallenge));
+	str_copy(m_aPairingCode, aChallenge);
+	const auto Now = std::chrono::steady_clock::now();
+	m_PairingDeadline = Now + std::chrono::minutes(4);
+	m_NextPoll = Now + std::chrono::seconds(4);
+	m_State = EState::PAIRING;
+	return std::string(DDFILE_UPDATE_FEED) + "/connect?request=" + aChallenge;
+#else
+	return {};
+#endif
+}
+
+void CDDFileUpdate::CancelPairing()
+{
+	if(m_pRequest)
+		m_pRequest->Abort();
+	m_pRequest.reset();
+	RequireSignIn();
+}
+
+void CDDFileUpdate::RequireSignIn()
+{
+	m_Proof.clear();
+	m_aPairingCode[0] = '\0';
+	m_State = EState::SIGN_IN_REQUIRED;
 }
 
 void CDDFileUpdate::Start(IHttp &Http, IStorage &Storage)
@@ -357,6 +473,7 @@ void CDDFileUpdate::Start(IHttp &Http, IStorage &Storage)
 	}
 	const std::string Url = std::string(FEED) + m_Version + "/DDFile-Client-windows.zip";
 	m_pRequest = HttpGetFile(Url.c_str(), &Storage, Name->c_str(), IStorage::TYPE_ABSOLUTE);
+	m_pRequest->HeaderString("Authorization", ("Bearer " + m_Proof).c_str());
 	m_pRequest->Timeout(CTimeout{5000, 180000, 1024, 15});
 	m_pRequest->MaxResponseSize(MAX_ARCHIVE);
 	m_pRequest->ExpectSha256(m_Sha256);
@@ -383,10 +500,31 @@ void CDDFileUpdate::Tick(IHttp &Http)
 		m_Ready = m_Stage.get();
 		m_State = m_Ready.empty() ? EState::FAILED : EState::READY;
 	}
+	const bool Pairing = m_State == EState::PAIRING;
+	if(Pairing)
+	{
+		const auto Now = std::chrono::steady_clock::now();
+		if(Now >= m_PairingDeadline)
+		{
+			CancelPairing();
+			return;
+		}
+		if(!m_pRequest && Now >= m_NextPoll)
+			CheckFeed(Http);
+	}
 	if(!m_pRequest || !m_pRequest->Done())
 		return;
 	const auto Request = std::exchange(m_pRequest, nullptr);
-	const bool Accepted = Request->State() == EHttpState::DONE && Request->StatusCode() == 200;
+	const int Status = Request->StatusCode();
+	const bool Accepted = Request->State() == EHttpState::DONE && Status == 200;
+	if(Status == 401 || Status == 403)
+	{
+		if(Pairing && Status == 401)
+			m_NextPoll = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		else
+			RequireSignIn();
+		return;
+	}
 	if(m_State == EState::DOWNLOADING)
 	{
 		if(Accepted)
@@ -399,10 +537,19 @@ void CDDFileUpdate::Tick(IHttp &Http)
 	size_t Length = 0;
 	if(Accepted)
 		Request->Result(&pData, &Length);
-	if(!Accepted)
+	if(!Accepted && Pairing)
+		m_NextPoll = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	else if(!Accepted)
 		m_State = EState::UNAVAILABLE;
 	else if(!ReadManifest(pData, Length))
 		m_State = EState::FAILED;
+#if defined(DDFILE_UPDATE_FEED)
+	else if(Pairing)
+	{
+		StorePreviewProof(m_Proof);
+		m_aPairingCode[0] = '\0';
+	}
+#endif
 }
 
 int CDDFileUpdate::Progress() const

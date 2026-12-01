@@ -2738,3 +2738,15 @@ Export is available for public and local demos.
 
 Could not save the demo.
 == 无法保存录像。
+
+Connect updates
+== 连接更新
+
+Browser code %s
+== 浏览器确认码 %s
+
+Downloading update…
+== 正在下载更新…
+
+Update ready
+== 更新已准备就绪

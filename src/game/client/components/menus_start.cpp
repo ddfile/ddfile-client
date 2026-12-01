@@ -187,14 +187,12 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	char aUpdateStatus[96] = "";
 	if(UpdateState == EUpdate::CURRENT)
 		str_copy(aUpdateStatus, TCLocalize("(On Latest)"));
-	else if(UpdateState == EUpdate::AVAILABLE)
-		str_format(aUpdateStatus, sizeof(aUpdateStatus), Localize("Update %s available"), m_DDFileUpdate.Version().c_str());
-	else if(UpdateState == EUpdate::FAILED)
-		str_copy(aUpdateStatus, Localize("Update failed"));
+	else if(UpdateState == EUpdate::CHECKING)
+		str_copy(aUpdateStatus, TCLocalize("(Fetching Update Info)"));
 	if(aUpdateStatus[0])
 	{
 		TextRender()->TextColor(0.87f, 0.87f, 0.89f, 1.0f);
-		Ui()->DoLabel(&UpdateStatus, aUpdateStatus, 11.0f, TEXTALIGN_MR);
+		Ui()->DoLabel(&UpdateStatus, aUpdateStatus, 14.0f, TEXTALIGN_MR);
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	}
 	if(Ui()->MouseHovered(&TClientVersion))
@@ -231,12 +229,18 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	VersionUpdate.VSplitRight(153.0f, &VersionUpdate, &UpdateButton);
 	static CButtonContainer s_DDFileUpdateButton;
 	auto UpdateAction = [&](const char *pLabel) {
-		return GameClient()->m_Menus.DoButton_Menu(&s_DDFileUpdateButton, pLabel, 0, &UpdateButton);
+		return GameClient()->m_Menus.DoButton_Menu(&s_DDFileUpdateButton, pLabel, 0, &UpdateButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f));
 	};
-	if(UpdateState == EUpdate::AVAILABLE && UpdateAction(Localize("Update now")))
-		m_DDFileUpdate.Start(*Http(), *Storage());
+	char aNotice[192] = "";
+	if(UpdateState == EUpdate::AVAILABLE)
+	{
+		str_format(aNotice, sizeof(aNotice), Localize("Update %s available"), m_DDFileUpdate.Version().c_str());
+		if(UpdateAction(Localize("Update now")))
+			m_DDFileUpdate.Start(*Http(), *Storage());
+	}
 	else if(UpdateState == EUpdate::READY)
 	{
+		str_copy(aNotice, Localize("Update ready"));
 		if(!Client()->EditorHasUnsavedData() && Client()->State() == IClient::STATE_OFFLINE)
 		{
 			if(UpdateAction(Localize("Restart")) && m_DDFileUpdate.PrepareRestart())
@@ -246,15 +250,41 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			Ui()->DoLabel(&UpdateButton, Localize("Restart when ready"), 11.0f, TEXTALIGN_MR);
 	}
 	else if(UpdateState == EUpdate::DOWNLOADING)
+	{
+		str_copy(aNotice, Localize("Downloading update…"));
 		Ui()->RenderProgressBar(UpdateButton, m_DDFileUpdate.Progress() / 100.0f);
+	}
 	else if(UpdateState == EUpdate::STAGING)
-		Ui()->DoLabel(&UpdateButton, Localize("Preparing update…"), 11.0f, TEXTALIGN_MR);
-	else if(UpdateState == EUpdate::FAILED && UpdateAction(Localize("Check for updates")))
-		m_DDFileUpdate.Retry(*Http());
+		str_copy(aNotice, Localize("Preparing update…"));
+	else if(UpdateState == EUpdate::FAILED)
+	{
+		str_copy(aNotice, Localize("Update failed"));
+		if(UpdateAction(Localize("Check for updates")))
+			m_DDFileUpdate.Retry(*Http());
+	}
 #if defined(DDFILE_UPDATE_FEED)
+	else if(UpdateState == EUpdate::SIGN_IN_REQUIRED && UpdateAction(Localize("Connect updates")))
+	{
+		if(!Client()->ViewLink(m_DDFileUpdate.BeginPairing().c_str()))
+			m_DDFileUpdate.CancelPairing();
+	}
+	else if(UpdateState == EUpdate::PAIRING)
+	{
+		str_format(aNotice, sizeof(aNotice), Localize("Browser code %s"), m_DDFileUpdate.PairingCode());
+		if(UpdateAction(Localize("Cancel")))
+			m_DDFileUpdate.CancelPairing();
+	}
 	else if(UpdateState == EUpdate::UNAVAILABLE && UpdateAction(Localize("Check for updates")))
 		m_DDFileUpdate.Retry(*Http());
 #endif
+	if(aNotice[0])
+	{
+		const auto OldColor = TextRender()->GetTextColor();
+		if(UpdateState == EUpdate::AVAILABLE || UpdateState == EUpdate::FAILED)
+			TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
+		Ui()->DoLabel(&VersionUpdate, aNotice, 14.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(OldColor);
+	}
 #elif defined(CONF_AUTOUPDATE)
 	CUIRect UpdateButton;
 	VersionUpdate.VSplitRight(100.0f, &VersionUpdate, &UpdateButton);

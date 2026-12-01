@@ -18,11 +18,13 @@ Settings and cache use `%APPDATA%\DDFile-Client`. On first start, the client cop
 
 ## Update a private preview
 
-The Windows updater first ships in 0.1.2. Install that version from Releases when coming from 0.1.0 or 0.1.1, keeping your existing profile.
+The Windows updater first ships in 0.1.2. When coming from 0.1.0 or 0.1.1, extract a current release and launch it with your existing DDFile profile.
 
-For a later private release, put its `update.json` and `DDFile-Client-windows.zip` in an `updates` folder beside the original `DDFile-Client.exe`. Open the client and select **Update now**, then **Restart**. Keep using the original executable to launch the client. Updated releases are stored beside it and the new version becomes active after it renders its first frame.
+To move from 0.1.2 or 0.1.3 to the first online preview, put the release's `update.json` and `DDFile-Client-windows.zip` in an `updates` folder beside your original `DDFile-Client.exe`. Open the client and select **Update now**, then **Restart**. On 0.1.4, use **Connect updates** once. Check the matching code, sign in to DDFile in your browser with a preview-enabled account, and approve. The app can then check for updates at startup until the approval or web session expires.
 
-A release maintainer can sign a verified CPack archive with `scripts/sign_windows_update.ps1`. It uses the `DDFile.Client.Updates.v1` Windows CNG key. The downloaded or staged ZIP must match the signed manifest for this client base and platform. The optional `DDFILE_UPDATE_FEED` CMake setting enables a release feed using the same manifest, and the private preview defaults to a local package.
+Keep using the original executable to launch the client. Updated releases are stored beside it and the new version becomes active after it renders its first frame.
+
+A release maintainer can sign a verified CPack archive with `scripts/sign_windows_update.ps1`. It uses the `DDFile.Client.Updates.v1` Windows CNG key. The downloaded or staged ZIP must match the signed manifest for this client base and platform. Official closed releases build with `-DDDFILE_UPDATE_FEED=https://ddfile.tw/api/client-updates`. Local builds default to the staged-package workflow.
 
 ## Build from source
 
