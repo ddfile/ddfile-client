@@ -16,6 +16,7 @@
 #include <game/version.h>
 
 #include <unordered_set>
+#include <vector>
 
 #ifdef CONF_PLATFORM_HAIKU
 #include <cstdlib>
@@ -74,6 +75,7 @@ public:
 		bool Success = true;
 		if(InitializationType == EInitializationType::CLIENT)
 		{
+			ImportClientSettings();
 			static constexpr const char *CLIENT_DIRS[] = {
 				"assets",
 				"assets/emoticons",
@@ -251,6 +253,48 @@ public:
 		{
 			log_error("storage", "cannot add path containing invalid UTF-8");
 			return false;
+		}
+	}
+
+	void ImportClientSettings()
+	{
+		static constexpr const char *SETTINGS[] = {"settings_ddnet.cfg", "settings_tclient.cfg"};
+		if(!m_aUserdir[0] || str_comp(m_aaStoragePaths[TYPE_SAVE], m_aUserdir) != 0)
+			return;
+		for(const char *pName : SETTINGS)
+			if(FileExists(pName, TYPE_ALL))
+				return;
+
+		char aSource[IO_MAX_PATH_LENGTH];
+		if(fs_storage_path("DDNet", aSource, sizeof(aSource)) != 0)
+			return;
+		for(const char *pName : SETTINGS)
+		{
+			char aPath[IO_MAX_PATH_LENGTH];
+			str_format(aPath, sizeof(aPath), "%s/%s", aSource, pName);
+			IOHANDLE Input = io_open(aPath, IOFLAG_READ);
+			if(!Input)
+				continue;
+			const int64_t Length = io_length(Input);
+			if(Length <= 0 || Length > 512 * 1024)
+			{
+				io_close(Input);
+				continue;
+			}
+			std::vector<char> vContents(Length);
+			const bool Read = io_read(Input, vContents.data(), vContents.size()) == vContents.size();
+			io_close(Input);
+			if(!Read)
+				continue;
+			char aTemporary[128];
+			str_format(aTemporary, sizeof(aTemporary), "%s.import-%d", pName, process_id());
+			IOHANDLE Output = OpenFile(aTemporary, IOFLAG_WRITE, TYPE_SAVE);
+			if(!Output)
+				continue;
+			const bool Written = io_write(Output, vContents.data(), vContents.size()) == vContents.size();
+			const bool Closed = io_close(Output) == 0;
+			if(!Written || !Closed || FileExists(pName, TYPE_SAVE) || !RenameFile(aTemporary, pName, TYPE_SAVE))
+				RemoveFile(aTemporary, TYPE_SAVE);
 		}
 	}
 

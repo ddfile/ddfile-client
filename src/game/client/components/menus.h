@@ -482,7 +482,10 @@ protected:
 	void FetchAllHeaders();
 	void HandleDemoSeeking(IDemoPlayer &Player, float PositionToSeek, float TimeToSeek);
 	void StepDemoTick(IDemoPlayer &Player, IDemoPlayer::ETickOffset TickOffset);
-	void RenderDemoPlayerSliceSavePopup(CUIRect MainView);
+	void RenderDemoPlayerSliceSavePopup(CUIRect MainView, IDemoPlayer &Player, bool InGameViewer, int SliceBegin, int SliceEnd);
+public:
+	bool CloseViewerCutPopup();
+private:
 	bool m_DemoBrowserListInitialized = false;
 	void RenderDemoBrowser(CUIRect MainView);
 	void RenderDemoBrowserList(CUIRect ListView, bool &WasListboxItemActivated);

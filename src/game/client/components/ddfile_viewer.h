@@ -2,6 +2,7 @@
 #define GAME_CLIENT_COMPONENTS_DDFILE_VIEWER_H
 
 #include <base/vmath.h>
+#include <base/hash.h>
 
 #include <engine/shared/demo.h>
 #include <engine/shared/uuid_manager.h>
@@ -55,7 +56,8 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 
 	struct CArchiveRun
 	{
-		char m_aId[UUID_MAXSTRSIZE] = "";
+		char m_aId[SHA256_MAXSTRSIZE] = "";
+		char m_aName[512] = "";
 		int m_Camera = -1;
 		int m_Rank = -1;
 		int m_TeamRank = -1;
@@ -76,11 +78,22 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	CFrame m_Current;
 	CFrame m_Previous;
 	std::shared_ptr<IHttpRequest> m_pArchiveRequest;
-	std::array<CArchiveRun, 2> m_aArchiveRuns;
+	std::array<CArchiveRun, 8> m_aArchiveRuns;
+	std::shared_ptr<IHttpRequest> m_pLoginRequest;
+	std::string m_LoginTicket;
+	char m_aLoginProof[SHA256_MAXSTRSIZE] = "";
+	char m_aLoginCode[9] = "";
+	std::chrono::steady_clock::time_point m_LoginDeadline;
+	std::chrono::steady_clock::time_point m_NextLoginPoll;
 	int m_ArchiveRunCount = 0;
 	int m_ArchiveRunIndex = -1;
 	int m_NextRunIndex = -1;
+	int m_NextSource = -1;
+	int m_Source = 0;
+	int m_SliceBegin = -1;
+	int m_SliceEnd = -1;
 	bool m_ArchiveOpen = false;
+	bool m_ShowPlayerDemos = false;
 	const char *m_pArchiveError = nullptr;
 	char m_aTemporaryDemo[IO_MAX_PATH_LENGTH] = "";
 	char m_aTemporaryMap[IO_MAX_PATH_LENGTH] = "";
@@ -100,6 +113,12 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	bool LoadReplayMap(CDemoPlayer &Player, const CMapInfo &MapInfo);
 	void ReleaseReplayMap();
 	void FetchArchive();
+	void SelectArchive(int Source);
+	void StartLogin();
+	void UpdateLogin();
+	void CancelLogin();
+	void AddArchiveAuthorization(IHttpRequest &Request);
+	void RenderPlayerDemos(CUIRect Screen);
 	int ReadArchiveResponse(const IHttpRequest &Request);
 	void StartDownload(int RunIndex);
 	void UpdateArchive();
@@ -129,6 +148,10 @@ public:
 	bool Active() const { return m_pPlayer != nullptr || m_ArchiveOpen; }
 	const char *Open(const char *pPath);
 	void RenderArchiveControls(CUIRect &Area);
+	int &SliceBegin() { return m_SliceBegin; }
+	int &SliceEnd() { return m_SliceEnd; }
+	bool CanExport() const { return m_pPlayer && (!m_ArchiveOpen || m_Source == 0); }
+	bool ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void *pUser);
 	void Close();
 	void ResetReplayEffects();
 	void OnInit() override;

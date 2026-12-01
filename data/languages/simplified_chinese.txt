@@ -2692,3 +2692,49 @@ Always predict frozen players
 
 No country flags match your filter criteria
 == 
+# DDFile Viewer
+
+Could not open the browser.
+== 无法打开浏览器。
+
+Sign-in timed out. Try again.
+== 登录超时，请重试。
+
+The DDFile archive is temporarily unavailable.
+== DDFile 档案暂时不可用。
+
+DDFile has no player demos for this map.
+== DDFile 没有这张地图的玩家录像。
+
+Sign in to DDFile to watch player demos.
+== 登录 DDFile 以观看玩家录像。
+
+This demo requires DDNet access on DDFile.
+== 观看此录像需要 DDFile 上的 DDNet 权限。
+
+This demo is no longer available.
+== 此录像已不可用。
+
+Confirm code %s in your browser
+== 在浏览器中确认代码 %s
+
+Finding DDFile demos…
+== 正在查找 DDFile 录像…
+
+Sign in with DDFile
+== 登录 DDFile
+
+Refresh demos
+== 刷新录像列表
+
+DDFile player demos
+== DDFile 玩家录像
+
+Player demos
+== 玩家录像
+
+Export is available for public and local demos.
+== 可以导出公开和本地录像的片段。
+
+Could not save the demo.
+== 无法保存录像。

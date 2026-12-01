@@ -2,7 +2,7 @@
 
 DDFile Client is an experimental in-game Viewer build, currently based on TClient. It gives players a way to test the Viewer and helps prepare it for integration into DDNet-based clients.
 
-The Viewer opens a public DDNet recording for your current map. When the recording uses the live map version, it looks for the point closest to your tee.
+The Viewer opens recordings for your current map while you stay connected. When a recording uses the live map version, the Viewer looks for the point closest to your tee.
 
 ## Install the Windows preview
 
@@ -10,9 +10,11 @@ The Viewer opens a public DDNet recording for your current map. When the recordi
 2. Extract the whole archive and launch `DDFile-Client.exe`.
 3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Press **Esc** again to return to the game.
 
-Settings and cache use `%APPDATA%\DDFile-Client`. The public Viewer works without signing in. Use the Rank and Teamrank buttons to switch when distinct recordings are available. Replays of an older version start at the beginning on the map embedded in the recording.
+The bottom bar remembers your choice of **DDNet** or **DDFile**. DDNet shows public server replays. Use Rank and Teamrank to switch when distinct recordings are available. DDFile shows player demos from the shared archive. To watch them, sign in to DDFile in your browser, check the matching code, and approve playback. Your account needs the DDNet role. You'll sign in again when the playback authorization expires or you restart the client.
 
-To bring over settings from DDNet or TClient, close DDFile Client and back up its two settings files. Copy `settings_ddnet.cfg` (including keybinds) and, if available, `settings_tclient.cfg` from `%APPDATA%\DDNet` into `%APPDATA%\DDFile-Client`. The profile directory takes priority over files beside the executable.
+Replays of an older map version start at the beginning on the map embedded in the recording. Mark a cut with the controls after the speed indicator. Public and local demo cuts can be exported to the `demos` folder.
+
+Settings and cache use `%APPDATA%\DDFile-Client`. On first start, the client copies `settings_ddnet.cfg` (including keybinds) and `settings_tclient.cfg` from `%APPDATA%\DDNet` when it has no settings of its own. To import manually into an existing profile, close DDFile Client, back up its settings files, and copy the two files into `%APPDATA%\DDFile-Client`. That folder takes priority over files beside the executable.
 
 ## Update a private preview
 

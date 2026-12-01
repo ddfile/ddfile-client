@@ -109,7 +109,10 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	if(InGameViewer)
 		UpdateColors();
 	const bool MenuActive = InGameViewer || m_MenuActive;
-	const bool DemoPopupOpen = !InGameViewer && m_DemoPlayerState != DEMOPLAYER_NONE;
+	const bool DemoPopupOpen = m_DemoPlayerState != DEMOPLAYER_NONE;
+	auto &Viewer = GameClient()->m_DDFileViewer;
+	int &SliceBegin = InGameViewer ? Viewer.SliceBegin() : g_Config.m_ClDemoSliceBegin;
+	int &SliceEnd = InGameViewer ? Viewer.SliceEnd() : g_Config.m_ClDemoSliceEnd;
 	const IDemoPlayer::CInfo *pInfo = Player.BaseInfo();
 	const int TotalTicks = std::max(1, pInfo->m_LastTick - pInfo->m_FirstTick);
 	const int CurrentTick = std::clamp(pInfo->m_CurrentTick - pInfo->m_FirstTick, 0, TotalTicks);
@@ -445,10 +448,10 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 		FilledBar.Draw(ColorRGBA(1, 1, 1, 0.5f), IGraphics::CORNER_ALL, Rounding);
 
 		// draw highlighting
-		if(!InGameViewer && g_Config.m_ClDemoSliceBegin != -1 && g_Config.m_ClDemoSliceEnd != -1)
+		if(SliceBegin != -1 && SliceEnd != -1)
 		{
-			float RatioBegin = (g_Config.m_ClDemoSliceBegin - pInfo->m_FirstTick) / (float)TotalTicks;
-			float RatioEnd = (g_Config.m_ClDemoSliceEnd - pInfo->m_FirstTick) / (float)TotalTicks;
+			float RatioBegin = (SliceBegin - pInfo->m_FirstTick) / (float)TotalTicks;
+			float RatioEnd = (SliceEnd - pInfo->m_FirstTick) / (float)TotalTicks;
 			float Span = ((SeekBar.w - 2 * Rounding) * RatioEnd) - ((SeekBar.w - 2 * Rounding) * RatioBegin);
 			Graphics()->TextureClear();
 			Graphics()->QuadsBegin();
@@ -472,9 +475,9 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 
 		// draw slice markers
 		// begin
-		if(!InGameViewer && g_Config.m_ClDemoSliceBegin != -1)
+		if(SliceBegin != -1)
 		{
-			float Ratio = (g_Config.m_ClDemoSliceBegin - pInfo->m_FirstTick) / (float)TotalTicks;
+			float Ratio = (SliceBegin - pInfo->m_FirstTick) / (float)TotalTicks;
 			Graphics()->TextureClear();
 			Graphics()->QuadsBegin();
 			Graphics()->SetColor(1.0f, 0.0f, 0.0f, 1.0f);
@@ -484,9 +487,9 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 		}
 
 		// end
-		if(!InGameViewer && g_Config.m_ClDemoSliceEnd != -1)
+		if(SliceEnd != -1)
 		{
-			float Ratio = (g_Config.m_ClDemoSliceEnd - pInfo->m_FirstTick) / (float)TotalTicks;
+			float Ratio = (SliceEnd - pInfo->m_FirstTick) / (float)TotalTicks;
 			Graphics()->TextureClear();
 			Graphics()->QuadsBegin();
 			Graphics()->SetColor(1.0f, 0.0f, 0.0f, 1.0f);
@@ -699,7 +702,6 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	str_format(aBuffer, sizeof(aBuffer), "×%g", pInfo->m_Speed);
 	Ui()->DoLabel(&SpeedBar, aBuffer, Button.h * 0.7f, TEXTALIGN_MC);
 
-	if(!InGameViewer)
 	{
 		// slice begin button
 		ButtonBar.VSplitLeft(ButtonbarHeight, &Button, &ButtonBar);
@@ -707,13 +709,13 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 		const int SliceBeginButtonResult = Ui()->DoButton_FontIcon(&s_SliceBeginButton, FontIcon::RIGHT_FROM_BRACKET, 0, &Button, BUTTONFLAG_LEFT | BUTTONFLAG_RIGHT);
 		if(SliceBeginButtonResult == 1)
 		{
-			Client()->DemoSliceBegin();
-			if(CurrentTick > (g_Config.m_ClDemoSliceEnd - pInfo->m_FirstTick))
-				g_Config.m_ClDemoSliceEnd = -1;
+			SliceBegin = pInfo->m_CurrentTick;
+			if(SliceBegin > SliceEnd)
+				SliceEnd = -1;
 		}
 		else if(SliceBeginButtonResult == 2)
 		{
-			g_Config.m_ClDemoSliceBegin = -1;
+			SliceBegin = -1;
 		}
 		GameClient()->m_Tooltips.DoToolTip(&s_SliceBeginButton, &Button, Localize("Mark the beginning of a cut (right click to reset)"));
 
@@ -724,34 +726,40 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 		const int SliceEndButtonResult = Ui()->DoButton_FontIcon(&s_SliceEndButton, FontIcon::RIGHT_TO_BRACKET, 0, &Button, BUTTONFLAG_LEFT | BUTTONFLAG_RIGHT);
 		if(SliceEndButtonResult == 1)
 		{
-			Client()->DemoSliceEnd();
-			if(CurrentTick < (g_Config.m_ClDemoSliceBegin - pInfo->m_FirstTick))
-				g_Config.m_ClDemoSliceBegin = -1;
+			SliceEnd = pInfo->m_CurrentTick;
+			if(SliceEnd < SliceBegin)
+				SliceBegin = -1;
 		}
 		else if(SliceEndButtonResult == 2)
 		{
-			g_Config.m_ClDemoSliceEnd = -1;
+			SliceEnd = -1;
 		}
 		GameClient()->m_Tooltips.DoToolTip(&s_SliceEndButton, &Button, Localize("Mark the end of a cut (right click to reset)"));
 
 		// slice save button
 #if defined(CONF_VIDEORECORDER)
-		const bool SliceEnabled = IVideo::Current() == nullptr;
+		const bool VideoRenderingBlocksCut = IVideo::Current() != nullptr;
 #else
-		const bool SliceEnabled = true;
+		const bool VideoRenderingBlocksCut = false;
 #endif
+		const bool ExportAllowed = !InGameViewer || Viewer.CanExport();
+		const bool SliceEnabled = ExportAllowed && !VideoRenderingBlocksCut;
 		ButtonBar.VSplitLeft(Margins, nullptr, &ButtonBar);
 		ButtonBar.VSplitLeft(ButtonbarHeight, &Button, &ButtonBar);
 		static CButtonContainer s_SliceSaveButton;
 		if(Ui()->DoButton_FontIcon(&s_SliceSaveButton, FontIcon::ARROW_UP_RIGHT_FROM_SQUARE, 0, &Button, BUTTONFLAG_LEFT, IGraphics::CORNER_ALL, SliceEnabled) && SliceEnabled)
 		{
 			char aDemoName[IO_MAX_PATH_LENGTH];
-			Player.GetDemoName(aDemoName, sizeof(aDemoName));
+			if(InGameViewer)
+				str_format(aDemoName, sizeof(aDemoName), "%s-cut", GameClient()->Map()->BaseName());
+			else
+				Player.GetDemoName(aDemoName, sizeof(aDemoName));
 			m_DemoSliceInput.Set(aDemoName);
 			Ui()->SetActiveItem(&m_DemoSliceInput);
 			m_DemoPlayerState = DEMOPLAYER_SLICE_SAVE;
 		}
-		GameClient()->m_Tooltips.DoToolTip(&s_SliceSaveButton, &Button, Localize("Export cut as a separate demo"));
+		GameClient()->m_Tooltips.DoToolTip(&s_SliceSaveButton, &Button, ExportAllowed ?
+			Localize("Export cut as a separate demo") : Localize("Export is available for public and local demos."));
 	}
 
 	// close button
@@ -796,7 +804,8 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	if(InGameViewer)
 	{
 		str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Viewer"), GameClient()->Map()->BaseName());
-		GameClient()->m_DDFileViewer.RenderArchiveControls(NameBar);
+		if(!DemoPopupOpen)
+			Viewer.RenderArchiveControls(NameBar);
 	}
 	else
 	{
@@ -823,21 +832,32 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	HandleDemoSeeking(Player, PositionToSeek, TimeToSeek);
 
 	// render popups
-	if(!InGameViewer && m_DemoPlayerState != DEMOPLAYER_NONE)
+	if(m_DemoPlayerState != DEMOPLAYER_NONE)
 	{
 		// prevent element under the active popup from being activated
 		Ui()->SetHotItem(nullptr);
 	}
-	if(!InGameViewer && m_DemoPlayerState == DEMOPLAYER_SLICE_SAVE)
+	if(m_DemoPlayerState == DEMOPLAYER_SLICE_SAVE)
 	{
-		RenderDemoPlayerSliceSavePopup(MainView);
+		RenderDemoPlayerSliceSavePopup(MainView, Player, InGameViewer, SliceBegin, SliceEnd);
 	}
 	return false;
 }
 
-void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView)
+bool CMenus::CloseViewerCutPopup()
 {
-	const IDemoPlayer::CInfo *pInfo = DemoPlayer()->BaseInfo();
+	if(m_DemoPlayerState != DEMOPLAYER_SLICE_SAVE)
+		return false;
+	m_DemoPlayerState = DEMOPLAYER_NONE;
+	Ui()->ClosePopupMenus();
+	Ui()->SetActiveItem(nullptr);
+	return true;
+}
+
+void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView, IDemoPlayer &Player, bool InGameViewer, int SliceBegin, int SliceEnd)
+{
+	const IDemoPlayer::CInfo *pInfo = Player.BaseInfo();
+	const char *pFolder = InGameViewer ? "demos" : m_aCurrentDemoFolder;
 
 	CUIRect Box;
 	MainView.Margin(150.0f, &Box);
@@ -857,8 +877,8 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView)
 	Box.HSplitTop(24.0f, &SliceTimesBar, &Box);
 	SliceTimesBar.VSplitMid(&SliceInterval, &SliceLength, 40.0f);
 	Box.HSplitTop(20.0f, nullptr, &Box);
-	const int64_t RealSliceBegin = g_Config.m_ClDemoSliceBegin == -1 ? 0 : (g_Config.m_ClDemoSliceBegin - pInfo->m_FirstTick);
-	const int64_t RealSliceEnd = (g_Config.m_ClDemoSliceEnd == -1 ? pInfo->m_LastTick : g_Config.m_ClDemoSliceEnd) - pInfo->m_FirstTick;
+	const int64_t RealSliceBegin = SliceBegin == -1 ? 0 : (SliceBegin - pInfo->m_FirstTick);
+	const int64_t RealSliceEnd = (SliceEnd == -1 ? pInfo->m_LastTick : SliceEnd) - pInfo->m_FirstTick;
 	char aSliceBegin[32];
 	str_time(RealSliceBegin / Client()->GameTickSpeed() * 100, ETimeFormat::HOURS, aSliceBegin, sizeof(aSliceBegin));
 	char aSliceEnd[32];
@@ -893,7 +913,7 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView)
 	}
 #if defined(CONF_VIDEORECORDER)
 	static int s_RenderCut = 0;
-	if(DoButton_CheckBox(&s_RenderCut, Localize("Render cut to video"), s_RenderCut, &RenderCutCheckBox))
+	if(!InGameViewer && DoButton_CheckBox(&s_RenderCut, Localize("Render cut to video"), s_RenderCut, &RenderCutCheckBox))
 	{
 		s_RenderCut ^= 1;
 	}
@@ -909,6 +929,7 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView)
 		m_DemoPlayerState = DEMOPLAYER_NONE;
 
 	static CUi::SConfirmPopupContext s_ConfirmPopupContext;
+	static CUi::SMessagePopupContext s_MessagePopupContext;
 	static CButtonContainer s_ButtonOk;
 	if(DoButton_Menu(&s_ButtonOk, Localize("Ok"), 0, &OkButton) || (!Ui()->IsPopupOpen() && Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER)))
 	{
@@ -919,9 +940,8 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView)
 			m_DemoSliceInput.Set(aNameWithoutExt);
 		}
 
-		static CUi::SMessagePopupContext s_MessagePopupContext;
 		char aDemoName[IO_MAX_PATH_LENGTH];
-		DemoPlayer()->GetDemoName(aDemoName, sizeof(aDemoName));
+		Player.GetDemoName(aDemoName, sizeof(aDemoName));
 		if(str_comp(aDemoName, m_DemoSliceInput.GetString()) == 0)
 		{
 			s_MessagePopupContext.ErrorColor();
@@ -937,7 +957,7 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView)
 		else
 		{
 			char aPath[IO_MAX_PATH_LENGTH];
-			str_format(aPath, sizeof(aPath), "%s/%s.demo", m_aCurrentDemoFolder, m_DemoSliceInput.GetString());
+			str_format(aPath, sizeof(aPath), "%s/%s.demo", pFolder, m_DemoSliceInput.GetString());
 			if(Storage()->FileExists(aPath, IStorage::TYPE_SAVE))
 			{
 				s_ConfirmPopupContext.Reset();
@@ -953,7 +973,20 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView)
 	if(s_ConfirmPopupContext.m_Result == CUi::SConfirmPopupContext::CONFIRMED)
 	{
 		char aPath[IO_MAX_PATH_LENGTH];
-		str_format(aPath, sizeof(aPath), "%s/%s.demo", m_aCurrentDemoFolder, m_DemoSliceInput.GetString());
+		str_format(aPath, sizeof(aPath), "%s/%s.demo", pFolder, m_DemoSliceInput.GetString());
+		if(InGameViewer)
+		{
+			s_ConfirmPopupContext.Reset();
+			if(GameClient()->m_DDFileViewer.ExportCut(aPath, CMenus::DemoFilterChat, &s_RemoveChat))
+				CloseViewerCutPopup();
+			else
+			{
+				s_MessagePopupContext.ErrorColor();
+				str_copy(s_MessagePopupContext.m_aMessage, Localize("Could not save the demo."));
+				Ui()->ShowPopupMessage(Ui()->MouseX(), OkButton.y + OkButton.h + 5.0f, &s_MessagePopupContext);
+			}
+			return;
+		}
 		str_copy(m_aCurrentDemoSelectionName, m_DemoSliceInput.GetString());
 		if(str_endswith(m_aCurrentDemoSelectionName, ".demo"))
 			m_aCurrentDemoSelectionName[str_length(m_aCurrentDemoSelectionName) - str_length(".demo")] = '\0';

@@ -2692,3 +2692,49 @@ Always predict frozen players
 
 No country flags match your filter criteria
 == 
+# DDFile Viewer
+
+Could not open the browser.
+== Der Browser konnte nicht geöffnet werden.
+
+Sign-in timed out. Try again.
+== Anmeldung abgelaufen. Versuche es erneut.
+
+The DDFile archive is temporarily unavailable.
+== Das DDFile-Archiv ist vorübergehend nicht verfügbar.
+
+DDFile has no player demos for this map.
+== DDFile hat keine Spielerdemos für diese Map.
+
+Sign in to DDFile to watch player demos.
+== Melde dich bei DDFile an, um Spielerdemos anzusehen.
+
+This demo requires DDNet access on DDFile.
+== Für dieses Demo brauchst du DDNet-Zugriff auf DDFile.
+
+This demo is no longer available.
+== Dieses Demo ist nicht mehr verfügbar.
+
+Confirm code %s in your browser
+== Bestätige den Code %s im Browser
+
+Finding DDFile demos…
+== Suche DDFile-Demos …
+
+Sign in with DDFile
+== Bei DDFile anmelden
+
+Refresh demos
+== Demos aktualisieren
+
+DDFile player demos
+== DDFile-Spielerdemos
+
+Player demos
+== Spielerdemos
+
+Export is available for public and local demos.
+== Ausschnitte aus öffentlichen und lokalen Demos lassen sich exportieren.
+
+Could not save the demo.
+== Das Demo konnte nicht gespeichert werden.
