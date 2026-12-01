@@ -1657,6 +1657,7 @@ set(EXPECTED_DATA
   countryflags/ZW.png
   countryflags/default.png
   countryflags/index.txt
+  ddfile/gui_tee.png
   deadtee.png
   debug_font.png
   editor/audio_source.png

@@ -26,9 +26,12 @@
 #include <vector>
 
 class IHttpRequest;
+class CUIRect;
 
 class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 {
+	struct CReplayMap;
+
 	struct CAppearance
 	{
 		char m_aSkin[MAX_SKIN_LENGTH] = "default";
@@ -54,8 +57,8 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	{
 		char m_aId[UUID_MAXSTRSIZE] = "";
 		int m_Camera = -1;
-		std::string m_Archive;
-		std::string m_Comparison;
+		int m_Rank = -1;
+		int m_TeamRank = -1;
 	};
 
 	struct CReplayEvent
@@ -69,18 +72,23 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	CSnapshotDelta m_Delta;
 	CNetObjHandler m_NetObjects;
 	std::unique_ptr<CDemoPlayer> m_pPlayer;
+	std::unique_ptr<CReplayMap> m_pReplayMap;
 	CFrame m_Current;
 	CFrame m_Previous;
 	std::shared_ptr<IHttpRequest> m_pArchiveRequest;
 	std::array<CArchiveRun, 2> m_aArchiveRuns;
 	int m_ArchiveRunCount = 0;
 	int m_ArchiveRunIndex = -1;
+	int m_NextRunIndex = -1;
+	bool m_ArchiveOpen = false;
+	const char *m_pArchiveError = nullptr;
 	char m_aTemporaryDemo[IO_MAX_PATH_LENGTH] = "";
+	char m_aTemporaryMap[IO_MAX_PATH_LENGTH] = "";
+	std::optional<vec2> m_ViewerPosition;
 	std::optional<vec2> m_EntryPosition;
 	std::chrono::steady_clock::time_point m_PositionDeadline;
 	int m_BestPositionTick = -1;
 	float m_BestPositionDistance = 0.0f;
-	bool m_StartedNearPosition = false;
 	bool m_CollectReplayEvents = false;
 	std::unique_ptr<CParticles> m_pReplayParticles;
 	std::unique_ptr<CEffects> m_pReplayEffects;
@@ -89,16 +97,18 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::optional<double> m_LastEffectTick;
 
 	const char *PlayLocal(const char *pPath, int StorageType);
+	bool LoadReplayMap(CDemoPlayer &Player, const CMapInfo &MapInfo);
+	void ReleaseReplayMap();
 	void FetchArchive();
 	int ReadArchiveResponse(const IHttpRequest &Request);
-	void StartDownload();
+	void StartDownload(int RunIndex);
 	void UpdateArchive();
+	void StopPlayback();
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
 	void FindStartPosition();
 	void RenderDemoScene();
 	void RenderPlaybackUi();
-	void RenderArchiveLinks();
 	void OnDemoPlayerSnapshot(void *pData, int Size) override;
 	void OnDemoPlayerRepeatedSnapshot(void *pData, int Size) override;
 	void OnDemoPlayerMessage(void *pData, int Size) override;
@@ -113,9 +123,12 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void ReleaseGameInput();
 
 public:
+	CDDFileViewer();
+	~CDDFileViewer() override;
 	int Sizeof() const override { return sizeof(*this); }
-	bool Active() const { return m_pPlayer != nullptr || m_pArchiveRequest != nullptr; }
+	bool Active() const { return m_pPlayer != nullptr || m_ArchiveOpen; }
 	const char *Open(const char *pPath);
+	void RenderArchiveControls(CUIRect &Area);
 	void Close();
 	void ResetReplayEffects();
 	void OnInit() override;

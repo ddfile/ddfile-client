@@ -1,5 +1,6 @@
 #include "ddfile_viewer.h"
 
+#include <base/io.h>
 #include <base/log.h>
 #include <base/process.h>
 #include <base/time.h>
@@ -21,6 +22,7 @@
 #include <game/version.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <ctime>
 #include <string_view>
 #include <utility>
@@ -34,16 +36,38 @@ constexpr float MAX_POSITION_DISTANCE = 3.0f * 32.0f;
 // Stay within the exact float range used by world rendering and collision.
 constexpr int MAX_SCENE_COORDINATE = 1 << 23;
 
-std::string BrowserLink(const json_value &Value, std::string_view Prefix)
+int BoardPlace(const json_value &Value)
 {
-	if(Value.type != json_string)
-		return {};
-	const std::string_view Path(Value.u.string.ptr, Value.u.string.length);
-	if(!Path.starts_with(Prefix) || Path.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/.-~%?=") != std::string_view::npos)
-		return {};
-	return "https://ddfile.tw" + std::string(Path);
+	if(Value.type != json_integer || Value.u.integer < 0 || Value.u.integer > 1000000000)
+		return -1;
+	return Value.u.integer;
 }
 }
+
+struct CDDFileViewer::CReplayMap
+{
+	std::unique_ptr<IMap> m_pMap = CreateMap();
+	CLayers m_Layers;
+	CMapImages m_Images;
+	CEnvelopeState m_Envelope;
+	CMapRenderer m_Background;
+	CMapRenderer m_Foreground;
+
+	void Render(ERenderType Type, vec2 Center, std::chrono::nanoseconds Time)
+	{
+		CRenderLayerParams Params{};
+		Params.m_RenderType = Type;
+		Params.m_Center = Center;
+		Params.m_Zoom = 1.0f;
+		Params.m_TileAndQuadBuffering = true;
+		Params.m_RenderTileBorder = true;
+		m_Envelope.SetRecordedTime(Time);
+		(Type == RENDERTYPE_BACKGROUND ? m_Background : m_Foreground).Render(Params);
+	}
+};
+
+CDDFileViewer::CDDFileViewer() = default;
+CDDFileViewer::~CDDFileViewer() = default;
 
 void CDDFileViewer::OnInit()
 {
@@ -51,7 +75,9 @@ void CDDFileViewer::OnInit()
 		m_Delta.SetStaticsize(Type, m_NetObjects.GetObjSize(Type));
 	Storage()->ListDirectoryInfo(IStorage::TYPE_SAVE, VIEWER_CACHE, [](const CFsFileInfo *pInfo, int IsDir, int Type, void *pUser) {
 		if(!IsDir && pInfo->m_TimeModified > 0 && pInfo->m_TimeModified < std::time(nullptr) - 24 * 60 * 60 &&
-			str_startswith(pInfo->m_pName, "preview-") && (str_endswith(pInfo->m_pName, ".demo") || str_endswith(pInfo->m_pName, ".tmp")))
+			str_startswith(pInfo->m_pName, "preview-") &&
+			(str_endswith(pInfo->m_pName, ".demo") || str_endswith(pInfo->m_pName, ".tmp") ||
+				(str_startswith(pInfo->m_pName, "preview-map-") && str_endswith(pInfo->m_pName, ".map"))))
 		{
 			char aPath[IO_MAX_PATH_LENGTH];
 			str_format(aPath, sizeof(aPath), "%s/%s", VIEWER_CACHE, pInfo->m_pName);
@@ -74,6 +100,8 @@ const char *CDDFileViewer::Open(const char *pPath)
 			m_EntryPosition.reset();
 		return pError;
 	}
+	m_ViewerPosition = m_EntryPosition;
+	m_ArchiveOpen = true;
 	FetchArchive();
 	return nullptr;
 }
@@ -88,8 +116,8 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType)
 		return Localize("Could not read the demo.");
 	if(str_comp(Header.m_aNetversion, GAME_NETVERSION) != 0)
 		return Localize("The Viewer prototype supports 0.6 demos.");
-	if(!Map.m_Sha256 || *Map.m_Sha256 != GameClient()->Map()->Sha256() || str_comp(Map.m_aName, GameClient()->Map()->BaseName()) != 0)
-		return Localize("The demo must use the current map version.");
+	if(str_comp(Map.m_aName, GameClient()->Map()->BaseName()) != 0)
+		return Localize("The demo is for a different map.");
 
 	// The demo decoder owns its snapshots. Preserve the regular demo editor's markers.
 	const int SliceBegin = g_Config.m_ClDemoSliceBegin;
@@ -99,10 +127,21 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType)
 	g_Config.m_ClDemoSliceEnd = SliceEnd;
 	if(Result != 0)
 		return Localize("Could not open the demo.");
-	if(pPlayer->IsSixup() || pPlayer->GetMapInfo()->m_Sha256 != Map.m_Sha256 || str_comp(pPlayer->GetMapInfo()->m_aName, Map.m_aName) != 0)
+	const CMapInfo &LoadedMap = *pPlayer->GetMapInfo();
+	if(pPlayer->IsSixup() || LoadedMap.m_Sha256 != Map.m_Sha256 || LoadedMap.m_Crc != Map.m_Crc ||
+		LoadedMap.m_Size != Map.m_Size || str_comp(LoadedMap.m_aName, Map.m_aName) != 0)
 	{
 		pPlayer->Stop();
 		return Localize("The demo changed before it could be opened.");
+	}
+	if(!Map.m_Sha256 || *Map.m_Sha256 != GameClient()->Map()->Sha256())
+	{
+		if(!LoadReplayMap(*pPlayer, Map))
+		{
+			pPlayer->Stop();
+			return Localize("The map version from this demo is unavailable.");
+		}
+		m_EntryPosition.reset();
 	}
 
 	m_Current = {};
@@ -113,6 +152,7 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType)
 	if(!m_pPlayer->IsPlaying())
 	{
 		m_pPlayer.reset();
+		ReleaseReplayMap();
 		return Localize("The demo contains no playable frames.");
 	}
 	if(!m_pReplayParticles)
@@ -137,12 +177,66 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType)
 	return nullptr;
 }
 
+bool CDDFileViewer::LoadReplayMap(CDemoPlayer &Player, const CMapInfo &MapInfo)
+{
+	if(!MapInfo.m_Size || MapInfo.m_Size > MAX_DEMO_BYTES)
+		return false;
+	const std::unique_ptr<unsigned char, decltype(&std::free)> pData(Player.GetMapData(Storage()), std::free);
+	if(!pData || (MapInfo.m_Sha256 && sha256(pData.get(), MapInfo.m_Size) != *MapInfo.m_Sha256))
+		return false;
+	Storage()->CreateFolder(VIEWER_CACHE, IStorage::TYPE_SAVE);
+	str_format(m_aTemporaryMap, sizeof(m_aTemporaryMap), "%s/preview-map-%d-%lld.map", VIEWER_CACHE, process_id(), (long long)time_get());
+	const IOHANDLE File = Storage()->OpenFile(m_aTemporaryMap, IOFLAG_WRITE, IStorage::TYPE_SAVE);
+	if(!File)
+	{
+		m_aTemporaryMap[0] = '\0';
+		return false;
+	}
+	const bool Written = io_write(File, pData.get(), MapInfo.m_Size) == MapInfo.m_Size;
+	const bool Closed = io_close(File) == 0;
+	auto pReplayMap = std::make_unique<CReplayMap>();
+	if(!Written || !Closed || !pReplayMap->m_pMap->Load(MapInfo.m_aName, Storage(), m_aTemporaryMap, IStorage::TYPE_SAVE) ||
+		pReplayMap->m_pMap->Crc() != MapInfo.m_Crc)
+	{
+		pReplayMap.reset();
+		ReleaseReplayMap();
+		return false;
+	}
+	pReplayMap->m_Layers.Init(pReplayMap->m_pMap.get(), false, true);
+	pReplayMap->m_Images.OnInterfacesInit(GameClient());
+	pReplayMap->m_Images.LoadBackground(&pReplayMap->m_Layers, pReplayMap->m_pMap.get());
+	pReplayMap->m_Envelope = CEnvelopeState(pReplayMap->m_pMap.get(), false);
+	pReplayMap->m_Background.OnInit(Graphics(), TextRender(), RenderMap());
+	pReplayMap->m_Background.Load(RENDERTYPE_BACKGROUND, &pReplayMap->m_Layers, &pReplayMap->m_Images, &pReplayMap->m_Envelope, std::nullopt);
+	pReplayMap->m_Foreground.OnInit(Graphics(), TextRender(), RenderMap());
+	pReplayMap->m_Foreground.Load(RENDERTYPE_FOREGROUND, &pReplayMap->m_Layers, &pReplayMap->m_Images, &pReplayMap->m_Envelope, std::nullopt);
+	m_pReplayMap = std::move(pReplayMap);
+	log_info("ddfile/viewer", "using the map embedded in the replay");
+	return true;
+}
+
+void CDDFileViewer::ReleaseReplayMap()
+{
+	if(m_pReplayMap)
+	{
+		m_pReplayMap->m_Foreground.Clear();
+		m_pReplayMap->m_Background.Clear();
+		m_pReplayMap->m_Images.Unload();
+		m_pReplayMap.reset();
+	}
+	if(m_aTemporaryMap[0])
+	{
+		Storage()->RemoveFile(m_aTemporaryMap, IStorage::TYPE_SAVE);
+		m_aTemporaryMap[0] = '\0';
+	}
+}
+
 void CDDFileViewer::FetchArchive()
 {
 	char aMap[MAX_MAP_LENGTH * 3 + 1];
 	EscapeUrl(aMap, GameClient()->Map()->BaseName());
 	char aUrl[512];
-	str_format(aUrl, sizeof(aUrl), "%s?map=%s", VIEWER_API, aMap);
+	str_format(aUrl, sizeof(aUrl), "%s?map=%s&boards=1", VIEWER_API, aMap);
 	m_pArchiveRequest = HttpGet(aUrl);
 	m_pArchiveRequest->Timeout(CTimeout{4000, 12000, 0, 0});
 	m_pArchiveRequest->MaxResponseSize(16 * 1024);
@@ -174,15 +268,19 @@ int CDDFileViewer::ReadArchiveResponse(const IHttpRequest &Request)
 		FormatUuid(Uuid, Entry.m_aId, sizeof(Entry.m_aId));
 		const json_value &Camera = Run["camera"];
 		Entry.m_Camera = Camera.type == json_integer && Camera.u.integer >= 0 && Camera.u.integer < MAX_CLIENTS ? (int)Camera.u.integer : -1;
-		Entry.m_Archive = BrowserLink(Run["archive"], "/ddfile/ddnet/");
-		Entry.m_Comparison = BrowserLink(Run["comparison"], "/ddfile/teehistorian/");
+		const json_value &Boards = Run["boards"];
+		Entry.m_Rank = BoardPlace(Boards["rank"]);
+		Entry.m_TeamRank = BoardPlace(Boards["team"]);
 	}
 	return Count;
 }
 
-void CDDFileViewer::StartDownload()
+void CDDFileViewer::StartDownload(int RunIndex)
 {
-	++m_ArchiveRunIndex;
+	StopPlayback();
+	m_ArchiveRunIndex = RunIndex;
+	m_EntryPosition = m_ViewerPosition;
+	m_pArchiveError = nullptr;
 	Storage()->CreateFolder(VIEWER_CACHE, IStorage::TYPE_SAVE);
 	str_format(m_aTemporaryDemo, sizeof(m_aTemporaryDemo), "%s/preview-%d-%lld.demo", VIEWER_CACHE, process_id(), (long long)time_get());
 	char aUrl[512];
@@ -211,18 +309,30 @@ void CDDFileViewer::UpdateArchive()
 		return;
 	const auto pRequest = std::exchange(m_pArchiveRequest, nullptr);
 	const int Status = pRequest->State() == EHttpState::DONE ? pRequest->StatusCode() : 0;
-	const char *pError = Localize("The DDFile archive is temporarily unavailable.");
+	const char *pError = Localize("The DDNet archive is temporarily unavailable.");
 	if(m_ArchiveRunIndex == -1)
 	{
 		if(Status == 200)
 			m_ArchiveRunCount = ReadArchiveResponse(*pRequest);
 		if(m_ArchiveRunCount > 0)
 		{
-			StartDownload();
+			int RunIndex = 0;
+			if(g_Config.m_ClDdfileViewerTeamRank)
+			{
+				for(int Index = 0; Index < m_ArchiveRunCount; ++Index)
+				{
+					if(m_aArchiveRuns[Index].m_TeamRank >= 0)
+					{
+						RunIndex = Index;
+						break;
+					}
+				}
+			}
+			StartDownload(RunIndex);
 			return;
 		}
 		if(Status == 404)
-			pError = Localize("DDFile has no public demo for this map.");
+			pError = Localize("DDNet has no public demo for this map.");
 	}
 	else
 	{
@@ -237,16 +347,10 @@ void CDDFileViewer::UpdateArchive()
 			}
 		}
 		RemoveTemporaryDemo();
-		if(Status != 429 && m_ArchiveRunIndex + 1 < m_ArchiveRunCount)
-		{
-			StartDownload();
-			return;
-		}
 	}
 	if(Status == 429)
-		pError = Localize("The DDFile archive is busy. Try again shortly.");
-	Close();
-	GameClient()->m_Menus.PopupWarning(Localize("Viewer"), pError, Localize("Ok"), std::chrono::nanoseconds::zero());
+		pError = Localize("The DDNet archive is busy. Try again shortly.");
+	m_pArchiveError = pError;
 }
 
 void CDDFileViewer::ReleaseGameInput()
@@ -263,24 +367,32 @@ void CDDFileViewer::ReleaseGameInput()
 	Controls.m_FastInputHookAction = false;
 }
 
-void CDDFileViewer::Close()
+void CDDFileViewer::StopPlayback()
 {
-	const bool WasActive = Active();
-	if(m_pArchiveRequest)
-		m_pArchiveRequest->Abort();
-	m_pArchiveRequest.reset();
 	if(m_pPlayer && m_pPlayer->IsPlaying())
 		m_pPlayer->Stop();
 	m_pPlayer.reset();
+	ReleaseReplayMap();
 	RemoveTemporaryDemo();
-	m_ArchiveRunCount = 0;
-	m_ArchiveRunIndex = -1;
-	m_EntryPosition.reset();
-	m_StartedNearPosition = false;
-	if(!WasActive)
-		return;
 	ResetReplayEffects();
 	GameClient()->m_Sounds.SetViewerAudioActive(false);
+}
+
+void CDDFileViewer::Close()
+{
+	if(!Active())
+		return;
+	if(m_pArchiveRequest)
+		m_pArchiveRequest->Abort();
+	m_pArchiveRequest.reset();
+	StopPlayback();
+	m_ArchiveOpen = false;
+	m_ArchiveRunCount = 0;
+	m_ArchiveRunIndex = -1;
+	m_NextRunIndex = -1;
+	m_pArchiveError = nullptr;
+	m_ViewerPosition.reset();
+	m_EntryPosition.reset();
 	Ui()->ClosePopupMenus();
 	Ui()->SetHotItem(nullptr);
 	Ui()->SetActiveItem(nullptr);
@@ -303,6 +415,13 @@ void CDDFileViewer::OnUpdate()
 		UpdateArchive();
 		return;
 	}
+	if(m_NextRunIndex >= 0)
+	{
+		StartDownload(std::exchange(m_NextRunIndex, -1));
+		return;
+	}
+	if(!m_pPlayer)
+		return;
 	if(m_EntryPosition)
 	{
 		FindStartPosition();
@@ -656,7 +775,6 @@ void CDDFileViewer::FindStartPosition()
 				GameClient()->m_Menus.PopupWarning(Localize("Viewer"), Localize("Could not seek in the demo."), Localize("Ok"), std::chrono::nanoseconds::zero());
 				return;
 			}
-			m_StartedNearPosition = WantedTick > pInfo->m_FirstTick;
 			m_pPlayer->Unpause();
 			log_info("ddfile/viewer", "position search finished: matched=%d, start offset=%d ticks", m_BestPositionTick >= 0, WantedTick - pInfo->m_FirstTick);
 			return;
@@ -693,7 +811,10 @@ void CDDFileViewer::RenderDemoScene()
 	const float Time = std::max(0.0f, Tick - Playback.m_Info.m_FirstTick) / TickSpeed;
 	const float MapSeconds = (Tick - m_Current.m_RoundStartTick.value_or(Playback.m_Info.m_FirstTick)) / TickSpeed;
 	const auto MapTime = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<float>(MapSeconds));
-	GameClient()->m_MapLayersBackground.RenderAt(Center, 1.0f, MapTime);
+	if(m_pReplayMap)
+		m_pReplayMap->Render(RENDERTYPE_BACKGROUND, Center, MapTime);
+	else
+		GameClient()->m_MapLayersBackground.RenderAt(Center, 1.0f, MapTime);
 	const CScreenRect Screen = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), 1.0f);
 	Graphics()->MapScreen(Screen);
 	RenderReplayEvents(Center, Tick);
@@ -759,7 +880,10 @@ void CDDFileViewer::RenderDemoScene()
 	}
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 	Graphics()->QuadsSetRotation(0);
-	GameClient()->m_MapLayersForeground.RenderAt(Center, 1.0f, MapTime);
+	if(m_pReplayMap)
+		m_pReplayMap->Render(RENDERTYPE_FOREGROUND, Center, MapTime);
+	else
+		GameClient()->m_MapLayersForeground.RenderAt(Center, 1.0f, MapTime);
 	Graphics()->MapScreen(Screen);
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_EXPLOSIONS);
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_EXTRA);
@@ -780,26 +904,20 @@ void CDDFileViewer::RenderPlaybackUi()
 	if(m_pPlayer && !m_EntryPosition)
 	{
 		Return = Menus.RenderDemoPlayer(Screen, *m_pPlayer, true);
-		if(!Return && m_ArchiveRunIndex >= 0)
-			RenderArchiveLinks();
-		if(!Return && m_StartedNearPosition)
-		{
-			const char *pLabel = Localize("Started near your position");
-			const float Width = TextRender()->TextWidth(9.0f, pLabel) + 12.0f;
-			Graphics()->DrawRect(10.0f, 10.0f, Width, 20.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.7f), IGraphics::CORNER_ALL, 4.0f);
-			TextRender()->Text(16.0f, 15.0f, 9.0f, pLabel);
-		}
 	}
 	else
 	{
 		Screen.Draw(ColorRGBA(0.07f, 0.08f, 0.10f, 1.0f), IGraphics::CORNER_NONE, 0.0f);
-		const char *pStatus = m_pPlayer ? Localize("Finding your position in the demo…") :
-						 m_ArchiveRunIndex < 0 ? Localize("Finding a demo in the DDFile archive…") : Localize("Downloading the demo…");
+		const char *pStatus = m_pArchiveError ? m_pArchiveError : m_pPlayer ? Localize("Loading replay…") :
+											   m_ArchiveRunIndex < 0 ? Localize("Finding a DDNet demo…") : Localize("Downloading the demo…");
 		Ui()->DoLabel(&Screen, pStatus, 14.0f, TEXTALIGN_MC);
 		CUIRect Button;
 		Screen.Margin(10.0f, &Button);
 		Button.HSplitBottom(24.0f, nullptr, &Button);
-		Button.VSplitRight(100.0f, nullptr, &Button);
+		CUIRect Actions;
+		Button.VSplitRight(100.0f, &Actions, &Button);
+		Actions.VSplitRight(8.0f, &Actions, nullptr);
+		RenderArchiveControls(Actions);
 		static CButtonContainer s_Return;
 		Return = Menus.DoButton_Menu(&s_Return, Localize("Return (Esc)"), 0, &Button);
 	}
@@ -812,23 +930,43 @@ void CDDFileViewer::RenderPlaybackUi()
 		Close();
 }
 
-void CDDFileViewer::RenderArchiveLinks()
+void CDDFileViewer::RenderArchiveControls(CUIRect &Area)
 {
-	const auto &Run = m_aArchiveRuns[m_ArchiveRunIndex];
-	CUIRect Remaining, Button;
-	Ui()->Screen()->Margin(10.0f, &Remaining);
-	Remaining.HSplitTop(24.0f, &Remaining, nullptr);
-	const float Width = std::min(105.0f, (Remaining.w - 15.0f) / 3.0f);
-	auto DrawLink = [&](CButtonContainer &Id, const char *pLabel, const std::string &Url) {
-		if(Url.empty())
-			return;
-		Remaining.VSplitRight(Width, &Remaining, &Button);
-		Remaining.VSplitRight(5.0f, &Remaining, nullptr);
-		if(GameClient()->m_Menus.DoButton_Menu(&Id, pLabel, 0, &Button))
-			Client()->ViewLink(Url.c_str());
-	};
-	static CButtonContainer s_Archive, s_Original, s_Comparison;
-	DrawLink(s_Comparison, Localize("Comparison"), Run.m_Comparison);
-	DrawLink(s_Original, Localize("DDNet original"), std::string("https://ddnet.org/watch/?uuid=") + Run.m_aId);
-	DrawLink(s_Archive, Localize("Player demos"), Run.m_Archive);
+	if(!m_ArchiveOpen)
+		return;
+	static CButtonContainer s_aRuns[2];
+	for(int Index = m_ArchiveRunCount - 1; Index >= 0; --Index)
+	{
+		const CArchiveRun &Run = m_aArchiveRuns[Index];
+		char aRank[64] = "";
+		char aTeamRank[64] = "";
+		if(Run.m_Rank > 0)
+			str_format(aRank, sizeof(aRank), "%s #%d", Localize("Rank"), Run.m_Rank);
+		else if(Run.m_Rank == 0)
+			str_copy(aRank, Localize("Rank"));
+		if(Run.m_TeamRank > 0)
+			str_format(aTeamRank, sizeof(aTeamRank), "%s #%d", Localize("Teamrank"), Run.m_TeamRank);
+		else if(Run.m_TeamRank == 0)
+			str_copy(aTeamRank, Localize("Teamrank"));
+		char aLabel[sizeof(aRank) + sizeof(aTeamRank) + 3];
+		str_format(aLabel, sizeof(aLabel), "%s%s%s", aRank, aRank[0] && aTeamRank[0] ? " / " : "", aTeamRank);
+		if(!aLabel[0])
+			continue;
+		CUIRect Button;
+		const float Width = TextRender()->TextWidth(Area.h * 0.55f, aLabel) + 14.0f;
+		if(Area.w < Width)
+			break;
+		Area.VSplitRight(Width, &Area, &Button);
+		Area.VSplitRight(5.0f, &Area, nullptr);
+		if(m_ArchiveRunCount == 1)
+		{
+			Ui()->DoLabel(&Button, aLabel, Button.h * 0.55f, TEXTALIGN_MC);
+		}
+		else if(GameClient()->m_Menus.DoButton_Menu(&s_aRuns[Index], aLabel, Index == m_ArchiveRunIndex, &Button) &&
+			!m_pArchiveRequest && (Index != m_ArchiveRunIndex || m_pArchiveError))
+		{
+			g_Config.m_ClDdfileViewerTeamRank = Run.m_TeamRank >= 0;
+			m_NextRunIndex = Index;
+		}
+	}
 }

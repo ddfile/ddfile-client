@@ -25,13 +25,28 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 {
 	GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
 
-	// render logo
+	constexpr float TitleSize = 33.0f;
+	constexpr float LogoWidth = 87.0f;
+	constexpr float LogoGap = 12.0f;
+	const float PrefixWidth = TextRender()->TextWidth(TitleSize, "DD");
+	const float TitleWidth = PrefixWidth + TextRender()->TextWidth(TitleSize, "File Client");
+	const float LogoX = (MainView.w - LogoWidth - LogoGap - TitleWidth) / 2.0f;
+	const float TextX = LogoX + LogoWidth + LogoGap;
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
 	Graphics()->QuadsBegin();
 	Graphics()->SetColor(1, 1, 1, 1);
-	IGraphics::CQuadItem QuadItem(MainView.w / 2 - 170, 60, 360, 103);
+	// The source icon includes transparent padding around the character.
+	Graphics()->QuadsSetSubset(0.15f, 0.18f, 0.83f, 0.81f);
+	IGraphics::CQuadItem QuadItem(LogoX, 71.0f, LogoWidth, LogoWidth * 0.63f / 0.68f);
 	Graphics()->QuadsDrawTL(&QuadItem, 1);
 	Graphics()->QuadsEnd();
+	TextRender()->TextColor(1.0f, 0.63f, 0.25f, 1.0f);
+	TextRender()->Text(TextX, 83.0f, TitleSize, "DD", -1.0f);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	TextRender()->Text(TextX + PrefixWidth, 83.0f, TitleSize, "File Client", -1.0f);
+	TextRender()->TextColor(0.89f, 0.90f, 0.93f, 1.0f);
+	TextRender()->Text(TextX, 120.0f, 13.0f, Localize("Based on TClient"), -1.0f);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
 
 	const float Rounding = 10.0f;
 	const float VMargin = MainView.w / 2 - 190.0f;

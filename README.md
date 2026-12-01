@@ -1,6 +1,6 @@
 # DDFile Client
 
-An open-source TClient fork for trying the DDFile Viewer in-game. The Viewer opens a public recording for your current map and looks for the point closest to your tee. This repository contains the modified client source so other clients can review and adopt the Viewer.
+A TClient fork for testing the DDFile Viewer in-game. The Viewer opens a public DDNet recording for your current map. When the recording uses the live map version, it looks for the point closest to your tee.
 
 ## Install the Windows preview
 
@@ -8,7 +8,7 @@ An open-source TClient fork for trying the DDFile Viewer in-game. The Viewer ope
 2. Extract the whole archive and launch `DDFile-Client.exe`.
 3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Press **Esc** again to return to the game.
 
-Settings and cache use `%APPDATA%\DDFile-Client`. The public Viewer works without signing in. Links to player demos and Comparison open in the browser with the site's usual access rules.
+Settings and cache use `%APPDATA%\DDFile-Client`. The public Viewer works without signing in. Use the Rank and Teamrank buttons to switch when distinct recordings are available. Replays of an older version start at the beginning on the map embedded in the recording.
 
 ## Build from source
 

@@ -794,7 +794,10 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	char aDemoName[IO_MAX_PATH_LENGTH];
 	char aBuf[IO_MAX_PATH_LENGTH + 128];
 	if(InGameViewer)
+	{
 		str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Viewer"), GameClient()->Map()->BaseName());
+		GameClient()->m_DDFileViewer.RenderArchiveControls(NameBar);
+	}
 	else
 	{
 		Player.GetDemoName(aDemoName, sizeof(aDemoName));
