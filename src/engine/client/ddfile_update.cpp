@@ -14,8 +14,11 @@
 
 #include <game/version.h>
 
-#include <bcrypt.h>
 #include <windows.h>
+// BCrypt declarations use Windows typedefs.
+// clang-format off
+#include <bcrypt.h>
+// clang-format on
 
 #include <array>
 #include <charconv>
