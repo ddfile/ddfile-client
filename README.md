@@ -1,25 +1,28 @@
-[![DDraceNetwork](docs/assets/TClient_Logo_Horizontal.svg)](https://tclient.app) 
+# DDFile Client
 
-[![Build status](https://github.com/TaterClient/TClient/workflows/Build/badge.svg)](https://github.com/TaterClient/TClient/actions/workflows/build.yml)
+An open-source TClient fork for trying the DDFile Viewer in-game. The Viewer opens a public recording for your current map and looks for the point closest to your tee. This repository contains the modified client source so other clients can review and adopt the Viewer.
 
-### Taters custom ddnet client with some modifications
+## Install the Windows preview
 
-Not guaranteed to be bug free, but I will try to fix them.
+1. Download `DDFile-Client-windows.zip` from [Releases](https://github.com/ddfile/ddfile-client/releases).
+2. Extract the whole archive and launch `DDFile-Client.exe`.
+3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Press **Esc** again to return to the game.
 
-If ddnet devs are reading this and want to steal my changes please feel free.
+Settings and cache use `%APPDATA%\DDFile-Client`. The public Viewer works without signing in. Links to player demos and Comparison open in the browser with the site's usual access rules.
 
-Thanks to tela for the logo design, and solly for svg <3
+## Build from source
 
-### Links
+Clone with submodules and follow the [DDNet build guide](https://github.com/ddnet/ddnet?tab=readme-ov-file#cloning). The preview builds the client with these CMake options.
 
-[Discord](https://discord.gg/BgPSapKRkZ)
-[Website](https://tclient.app)
+```sh
+cmake -S . -B build -DSERVER=OFF -DTOOLS=OFF -DSTEAM=OFF -DAUTOUPDATE=OFF -DINFORM_UPDATE=OFF -DVIDEORECORDER=OFF -DVULKAN=OFF
+cmake --build build --config Release --target game-client
+cpack --config build/CPackConfig.cmake -C Release -G ZIP
+```
 
-### Installation
+## Credits
 
-* Download the latest [release](https://github.com/sjrc6/TaterClient-ddnet/releases)
-* Download a [nightly (dev/unstable) build](https://github.com/sjrc6/TaterClient-ddnet/actions/workflows/fast-build.yml?query=branch%3Amaster)
-* [Clone](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) this repo and build using the [guide from DDNet](https://github.com/ddnet/ddnet?tab=readme-ov-file#cloning)
+Based on [TClient 10.9.0](https://github.com/TaterClient/TClient/tree/V10.9.0), which builds on [DDNet](https://github.com/ddnet/ddnet) and Teeworlds. See [license.txt](license.txt) for the software and asset notices. The remaining notes describe inherited TClient features.
 
 ### Translation
 

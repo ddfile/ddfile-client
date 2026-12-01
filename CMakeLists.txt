@@ -64,11 +64,14 @@ else()
   message(FATAL_ERROR "Couldn't parse TClient version from src/game/version.h")
 endif()
 
-if(TCLIENT_VERSION_PATCH STREQUAL "0")
-  project(TClient VERSION ${TCLIENT_VERSION_MAJOR}.${TCLIENT_VERSION_MINOR})
-else()
-  project(TClient VERSION ${TCLIENT_VERSION_MAJOR}.${TCLIENT_VERSION_MINOR}.${TCLIENT_VERSION_PATCH})
+file(STRINGS src/game/version.h DDFILE_CLIENT_VERSION_LINE
+  LIMIT_COUNT 1
+  REGEX "^#define CLIENT_RELEASE_VERSION "
+)
+if(NOT DDFILE_CLIENT_VERSION_LINE MATCHES "([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+  message(FATAL_ERROR "Couldn't parse DDFile Client version from src/game/version.h")
 endif()
+project(DDFile-Client VERSION ${CMAKE_MATCH_0})
 
 file(APPEND "${DATA_VERSION_FILE}" "TClient ${TCLIENT_VERSION_MAJOR}.${TCLIENT_VERSION_MINOR}.${TCLIENT_VERSION_PATCH}\n")
 
@@ -233,7 +236,7 @@ if(NOT "${CMAKE_CURRENT_BINARY_DIR}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
 set(SERVER_EXECUTABLE DDNet-Server CACHE STRING "Name of the built server executable")
-set(CLIENT_EXECUTABLE DDNet CACHE STRING "Name of the build client executable")
+set(CLIENT_EXECUTABLE DDFile-Client CACHE STRING "Name of the built client executable")
 set(IOS_BUNDLE_IDENTIFIER "org.ddnet.client" CACHE STRING "iOS bundle identifier")
 
 ########################################################################
@@ -3122,7 +3125,9 @@ if(CLIENT)
 
   if(TARGET_OS STREQUAL "windows")
     set(VERSION_EXECUTABLE "${CLIENT_EXECUTABLE}")
-    set(VERSION_COMPANY "${CLIENT_EXECUTABLE} Team")
+    set(VERSION_COMPANY "DDFile")
+    set(VERSION_RESOURCE_NUMBER "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0")
+    set(VERSION_RESOURCE_STRING "${PROJECT_VERSION}")
     configure_file("other/versioninfo/versioninfo.rc.in" "client.versioninfo.rc")
     configure_file("other/manifest/client.manifest.in" "client.manifest")
     set(CLIENT_ICON "other/icons/DDNet.rc")
@@ -3378,6 +3383,8 @@ if(SERVER)
   if(TARGET_OS STREQUAL "windows")
     set(VERSION_EXECUTABLE "${SERVER_EXECUTABLE}")
     set(VERSION_COMPANY "${CLIENT_EXECUTABLE} Team")
+    set(VERSION_RESOURCE_NUMBER "${VERSION_MAJOR},${VERSION_MINOR},${VERSION_PATCH},0")
+    set(VERSION_RESOURCE_STRING "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}")
     configure_file("other/versioninfo/versioninfo.rc.in" "server.versioninfo.rc")
     set(SERVER_ICON "other/icons/DDNet-Server.rc")
     set(SERVER_VERSIONINFO "${CMAKE_CURRENT_BINARY_DIR}/server.versioninfo.rc")
@@ -3960,9 +3967,11 @@ endif()
 list(APPEND CPACK_DIRS ${COPY_DIRS})
 set(CPACK_FILES
   license.txt
-  steam_appid.txt
   ${COPY_FILES}
 )
+if(STEAM)
+  list(APPEND CPACK_FILES steam_appid.txt)
+endif()
 if(NOT TARGET_OS STREQUAL "emscripten")
   list(APPEND CPACK_FILES storage.cfg)
 endif()

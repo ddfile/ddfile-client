@@ -13,6 +13,8 @@
 #include <engine/shared/linereader.h>
 #include <engine/storage.h>
 
+#include <game/version.h>
+
 #include <unordered_set>
 
 #ifdef CONF_PLATFORM_HAIKU
@@ -36,7 +38,7 @@ public:
 		dbg_assert(NumArgs > 0, "Expected at least one argument");
 		const char *pExecutablePath = ppArguments[0];
 
-		FindUserDirectory();
+		FindUserDirectory(InitializationType);
 		FindDataDirectory(pExecutablePath);
 		FindCurrentDirectory();
 		FindBinaryDirectory(pExecutablePath);
@@ -252,7 +254,7 @@ public:
 		}
 	}
 
-	void FindUserDirectory()
+	void FindUserDirectory(EInitializationType InitializationType)
 	{
 #if defined(CONF_PLATFORM_ANDROID)
 		// See InitAndroid in android_main.cpp for details about Android storage handling.
@@ -260,6 +262,12 @@ public:
 		// on Android. The user data is stored within a folder "user" in the external storage.
 		str_copy(m_aUserdir, "user");
 #else
+		if(InitializationType == EInitializationType::CLIENT)
+		{
+			if(fs_storage_path(CLIENT_STORAGE_NAME, m_aUserdir, sizeof(m_aUserdir)))
+				log_error("storage", "could not determine DDFile Client's user directory");
+			return;
+		}
 		char aFallbackUserdir[IO_MAX_PATH_LENGTH];
 		if(fs_storage_path("DDNet", m_aUserdir, sizeof(m_aUserdir)))
 		{
