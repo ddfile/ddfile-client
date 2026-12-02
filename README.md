@@ -1,13 +1,13 @@
 # DDFile Client
 
-DDFile Client is an experimental in-game Viewer build, currently based on TClient. It gives players a way to test the Viewer and helps prepare it for integration into DDNet-based clients.
+DDFile Client is an experimental in-game Viewer available in builds based on DDNet, TClient and BestClient. It gives players a way to test the Viewer and helps prepare it for integration into DDNet-based clients.
 
 The Viewer opens recordings for your current map while you stay connected. When the recording and the live map share the same gameplay layout, the Viewer looks for the point closest to your tee.
 
 ## Install the Windows preview
 
-1. Download `DDFile-Client-windows.zip` from [Releases](https://github.com/ddfile/ddfile-client/releases).
-2. Extract the whole archive and launch `DDNet.exe`.
+1. Download `DDFile-Client-windows.zip` from the closed preview for [DDNet](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.14-ddnet), [TClient](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.14) or [BestClient](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.14-bestclient).
+2. Extract each build into its own folder and launch `DDNet.exe`. Each build uses its own signed update channel.
 3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Select **×** in the player to return to the game. **Esc** toggles the playback controls.
 
 The bottom bar remembers your choice of **DDNet** or **DDFile**. DDNet shows public server replays. Use Rank and Teamrank to switch when distinct recordings are available. DDFile shows player demos from the shared archive. To watch them, sign in to DDFile in your browser, check the matching code, and approve playback. Your account needs the DDNet role. You'll sign in again when the playback authorization expires or you restart the client.
@@ -18,10 +18,8 @@ The client uses `%APPDATA%\DDNet`, or an existing `%APPDATA%\Teeworlds` folder w
 
 ## Before public releases
 
-1. Verify Viewer sign-in and shared archive playback with a live DDNet account.
-2. Port and verify Viewer on official DDNet and BestClient, including the shared DDNet and Teeworlds settings folders and Viewer playback across map revisions.
-3. Test Viewer sign-in, role checks, and complete protected demo downloads from several Russian networks. If Cloudflare prevents reliable access, verify a Viewer endpoint on independent infrastructure for the whole flow, including downloads with short-lived authorization. Check that recordings remain restricted to entitled accounts.
-4. Update the website and release the builds in DDNet, TClient, BestClient order.
+1. Test Viewer sign-in, role checks, and complete protected demo downloads with real accounts from several Russian networks. If Cloudflare prevents reliable access, verify a Viewer endpoint on independent infrastructure for the whole flow, including downloads with short-lived authorization. Check that recordings remain restricted to entitled accounts.
+2. Update the website and release the builds in DDNet, TClient, BestClient order.
 
 ## Update a private preview
 
