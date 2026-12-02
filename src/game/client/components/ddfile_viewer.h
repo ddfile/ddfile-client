@@ -98,7 +98,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int m_SliceBegin = -1;
 	int m_SliceEnd = -1;
 	bool m_ArchiveOpen = false;
-	bool m_RecordsOpen = false;
+	bool m_ArchivePickerOpen = false;
 	bool m_OfficialDownload = false;
 	bool m_AutoCamera = true;
 	int64_t m_OpeningSince = 0;
@@ -127,6 +127,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void UpdateLogin();
 	void CancelLogin();
 	void AddArchiveAuthorization(IHttpRequest &Request);
+	void RenderArchivePicker(CUIRect Screen);
 	int ReadArchiveResponse(const IHttpRequest &Request);
 	void StartDownload(int RunIndex, bool TryOfficial = true);
 	void UpdateArchive();
@@ -155,16 +156,15 @@ public:
 	CDDFileViewer();
 	~CDDFileViewer() override;
 	int Sizeof() const override { return sizeof(*this); }
-	bool Active() const { return PlaybackVisible() || (m_ArchiveOpen && m_RecordsOpen); }
+	bool Active() const { return PlaybackVisible() || (m_ArchiveOpen && m_ArchivePickerOpen); }
 	bool PlaybackVisible() const { return m_pPlayer && !m_EntryPosition; }
 	bool Opening() const { return m_ArchiveOpen && !Active() && !m_pArchiveError; }
 	bool ShowOpeningIndicator() const;
 	bool HasArchive() const { return m_ArchiveOpen; }
-	bool RecordsOpen() const { return m_RecordsOpen; }
-	void ToggleRecordsMenu() { m_RecordsOpen = !m_RecordsOpen; }
+	bool RecordsMenuOpen() const;
+	void ToggleRecordsMenu(const CUIRect &Anchor);
 	const char *Open(const char *pPath);
 	const char *ReplayName() const;
-	void RenderRecordsMenu(CUIRect Screen, const CUIRect *pAnchor = nullptr);
 	bool CanUseAutoCamera() const;
 	bool &AutoCamera() { return m_AutoCamera; }
 	int &SliceBegin() { return m_SliceBegin; }

@@ -2756,3 +2756,6 @@ No recorded camera data
 
 Retry
 == Erneut versuchen
+
+Choose demo
+== Aufnahme auswählen

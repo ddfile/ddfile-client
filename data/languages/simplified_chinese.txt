@@ -2756,3 +2756,6 @@ No recorded camera data
 
 Retry
 == 重试
+
+Choose demo
+== 选择录像

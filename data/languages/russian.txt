@@ -2756,3 +2756,6 @@ No recorded camera data
 
 Retry
 == Повторить
+
+Choose demo
+== Выбрать демо

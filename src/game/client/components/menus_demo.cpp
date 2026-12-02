@@ -559,6 +559,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	}
 
 	bool IncreaseDemoSpeed = false, DecreaseDemoSpeed = false;
+	const float SectionGap = Margins + (InGameViewer && Viewer.HasArchive() ? 2.0f : 10.0f);
 
 	// do buttons
 	CUIRect Button;
@@ -592,7 +593,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	GameClient()->m_Tooltips.DoToolTip(&s_ResetButton, &Button, Localize("Stop the current demo"));
 
 	// skip time back
-	ButtonBar.VSplitLeft(Margins + 10.0f, nullptr, &ButtonBar);
+	ButtonBar.VSplitLeft(SectionGap, nullptr, &ButtonBar);
 	ButtonBar.VSplitLeft(ButtonbarHeight, &Button, &ButtonBar);
 	static CButtonContainer s_TimeBackButton;
 	if(Ui()->DoButton_FontIcon(&s_TimeBackButton, FontIcon::BACKWARD, 0, &Button, BUTTONFLAG_LEFT))
@@ -641,7 +642,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	GameClient()->m_Tooltips.DoToolTip(&s_TimeForwardButton, &Button, Localize("Go forward the specified duration"));
 
 	// one tick back
-	ButtonBar.VSplitLeft(Margins + 10.0f, nullptr, &ButtonBar);
+	ButtonBar.VSplitLeft(SectionGap, nullptr, &ButtonBar);
 	ButtonBar.VSplitLeft(ButtonbarHeight, &Button, &ButtonBar);
 	static CButtonContainer s_OneTickBackButton;
 	if(Ui()->DoButton_FontIcon(&s_OneTickBackButton, FontIcon::BACKWARD_STEP, 0, &Button, BUTTONFLAG_LEFT))
@@ -661,7 +662,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	GameClient()->m_Tooltips.DoToolTip(&s_OneTickForwardButton, &Button, Localize("Go forward one tick"));
 
 	// one marker back
-	ButtonBar.VSplitLeft(Margins + 10.0f, nullptr, &ButtonBar);
+	ButtonBar.VSplitLeft(SectionGap, nullptr, &ButtonBar);
 	ButtonBar.VSplitLeft(ButtonbarHeight, &Button, &ButtonBar);
 	static CButtonContainer s_OneMarkerBackButton;
 	if(Ui()->DoButton_FontIcon(&s_OneMarkerBackButton, FontIcon::BACKWARD_FAST, 0, &Button, BUTTONFLAG_LEFT))
@@ -681,7 +682,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	GameClient()->m_Tooltips.DoToolTip(&s_OneMarkerForwardButton, &Button, Localize("Go forward one marker"));
 
 	// slowdown
-	ButtonBar.VSplitLeft(Margins + 10.0f, nullptr, &ButtonBar);
+	ButtonBar.VSplitLeft(SectionGap, nullptr, &ButtonBar);
 	ButtonBar.VSplitLeft(ButtonbarHeight, &Button, &ButtonBar);
 	static CButtonContainer s_SlowDownButton;
 	if(Ui()->DoButton_FontIcon(&s_SlowDownButton, FontIcon::CHEVRON_DOWN, 0, &Button, BUTTONFLAG_LEFT))
@@ -799,15 +800,13 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 		GameClient()->m_Tooltips.DoToolTip(&s_AutoCameraButton, &Button,
 			InGameViewer && !Viewer.CanUseAutoCamera() ? Localize("No recorded camera data") : Localize("Toggle auto camera"));
 	}
-	CUIRect RecordsButton{};
 	if(InGameViewer && Viewer.HasArchive())
 	{
 		ButtonBar.VSplitRight(Margins, &ButtonBar, nullptr);
 		ButtonBar.VSplitRight(ButtonbarHeight, &ButtonBar, &Button);
-		RecordsButton = Button;
 		static CButtonContainer s_RecordsButton;
-		if(Ui()->DoButton_FontIcon(&s_RecordsButton, FontIcon::FOLDER_OPEN, Viewer.RecordsOpen(), &Button, BUTTONFLAG_LEFT) && !DemoPopupOpen)
-			Viewer.ToggleRecordsMenu();
+		if(Ui()->DoButton_FontIcon(&s_RecordsButton, FontIcon::FOLDER_OPEN, Viewer.RecordsMenuOpen(), &Button, BUTTONFLAG_LEFT) && !DemoPopupOpen)
+			Viewer.ToggleRecordsMenu(Button);
 		GameClient()->m_Tooltips.DoToolTip(&s_RecordsButton, &Button, Localize("Recordings"));
 	}
 
@@ -818,8 +817,6 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	{
 		Player.GetDemoName(aDemoName, sizeof(aDemoName));
 		str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Viewer"), Viewer.ReplayName()[0] ? Viewer.ReplayName() : aDemoName);
-		if(!DemoPopupOpen && Viewer.HasArchive())
-			Viewer.RenderRecordsMenu(*Ui()->Screen(), &RecordsButton);
 	}
 	else
 	{
