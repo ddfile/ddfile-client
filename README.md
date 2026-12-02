@@ -7,7 +7,7 @@ The Viewer opens recordings for your current map while you stay connected. When 
 ## Install the Windows preview
 
 1. Download `DDFile-Client-windows.zip` from [Releases](https://github.com/ddfile/ddfile-client/releases).
-2. Extract the whole archive and launch `DDFile-Client.exe`.
+2. Extract the whole archive and launch `DDNet.exe`.
 3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Press **Esc** again to return to the game.
 
 The bottom bar remembers your choice of **DDNet** or **DDFile**. DDNet shows public server replays. Use Rank and Teamrank to switch when distinct recordings are available. DDFile shows player demos from the shared archive. To watch them, sign in to DDFile in your browser, check the matching code, and approve playback. Your account needs the DDNet role. You'll sign in again when the playback authorization expires or you restart the client.
@@ -22,21 +22,23 @@ The Windows updater first ships in 0.1.2. When coming from 0.1.0 or 0.1.1, extra
 
 The release maintainer prepares access on each Windows installation for the closed preview. The client then checks for updates on startup. When a build is available, select **Update now**, then **Restart**.
 
-For a local update, place the release's `update.json` and `DDFile-Client-windows.zip` in an `updates` folder beside your original `DDFile-Client.exe`. This is also the update path for 0.1.2 and 0.1.3.
+For a local update, place the release's `update.json` and `DDFile-Client-update.zip` in an `updates` folder beside your original executable. Rename that copy of the archive to `DDFile-Client-windows.zip`. This is also the update path for 0.1.2 and 0.1.3.
 
 Keep using the original executable to launch the client. Updated releases are stored beside it and the new version becomes active after it renders its first frame.
 
-A release maintainer can sign a verified CPack archive with `scripts/sign_windows_update.ps1`. It uses the `DDFile.Client.Updates.v1` Windows CNG key. The downloaded or staged ZIP must match the signed manifest for this client base and platform. Official closed releases build with `-DDDFILE_UPDATE_FEED=https://ddfile.tw/api/client-updates`. Local builds default to the staged-package workflow.
+A release maintainer prepares the update ZIP from the CPack archive with `scripts/make_windows_update_archive.py` and signs it with `scripts/sign_windows_update.ps1`. The update ZIP includes the compatibility entry expected by previous versions. The signer uses the `DDFile.Client.Updates.v1` Windows CNG key. Official closed releases build with `-DDDFILE_UPDATE_FEED=https://ddfile.tw/api/client-updates`. Local builds default to the staged-package workflow.
 
 ## Build from source
 
 Clone with submodules and follow the [DDNet build guide](https://github.com/ddnet/ddnet?tab=readme-ov-file#cloning). The preview builds the client with these CMake options.
 
 ```sh
-cmake -S . -B build -DSERVER=OFF -DTOOLS=OFF -DSTEAM=OFF -DAUTOUPDATE=OFF -DINFORM_UPDATE=OFF -DVIDEORECORDER=OFF -DVULKAN=OFF
+cmake -S . -B build -DSERVER=OFF -DTOOLS=OFF -DSTEAM=OFF -DAUTOUPDATE=OFF -DINFORM_UPDATE=OFF -DVIDEORECORDER=OFF -DVULKAN=ON
 cmake --build build --config Release --target game-client
 cpack --config build/CPackConfig.cmake -C Release -G ZIP
 ```
+
+Windows release builds enable Vulkan. Make `glslangValidator` and `spirv-opt` available from the Vulkan SDK or the build environment.
 
 ## Credits
 

@@ -33,7 +33,8 @@ namespace
 	namespace fs = std::filesystem;
 
 	constexpr auto UPDATES = L".ddfile-updates";
-	constexpr auto EXE = L"DDFile-Client.exe";
+	constexpr auto EXE = L"DDNet.exe";
+	constexpr auto LEGACY_EXE = L"DDFile-Client.exe";
 	constexpr auto ARCHIVE = L"DDFile-Client-windows.zip";
 	constexpr auto CHANNEL = CLIENT_UPDATE_VARIANT "/windows-x64";
 #if defined(DDFILE_UPDATE_FEED)
@@ -113,6 +114,12 @@ namespace
 		const DWORD Flags = GetFileAttributesW(Path.c_str());
 		return Flags != INVALID_FILE_ATTRIBUTES && (Flags & FILE_ATTRIBUTE_REPARSE_POINT) == 0 &&
 		       ((Flags & FILE_ATTRIBUTE_DIRECTORY) != 0) == Directory;
+	}
+
+	fs::path ClientExecutable(const fs::path &Directory)
+	{
+		const auto Current = Directory / EXE;
+		return IsOrdinary(Current, false) ? Current : Directory / LEGACY_EXE;
 	}
 
 	std::string UniqueSuffix()
@@ -202,7 +209,7 @@ bool VerifyManifest(std::string_view Payload, unsigned char *pSignature)
 		else
 			TerminateProcess(Process, 1);
 		CloseHandle(Process);
-		return Status == 0 && IsOrdinary(Directory / EXE, false) &&
+		return Status == 0 && IsOrdinary(ClientExecutable(Directory), false) &&
 		       IsOrdinary(Directory / L"data" / L"ddfile" / L"gui_tee.png", false);
 	}
 
@@ -277,7 +284,7 @@ bool VerifyManifest(std::string_view Payload, unsigned char *pSignature)
 			}
 			return {};
 		}
-		return Target / EXE;
+		return ClientExecutable(Target);
 	}
 }
 
@@ -492,13 +499,18 @@ bool CDDFileUpdate::LaunchInstalled(int NumArgs, const char **ppArgs)
 	const auto Root = InstallRoot() / UPDATES;
 	if(!IsOrdinary(Root, true))
 		return false;
+	const auto Current = RunningExe();
+	const auto Directory = Current.parent_path();
+	if(Current.filename() == LEGACY_EXE && Directory.parent_path() == Root && IsOrdinary(Directory, true) &&
+		StartExe(Directory / EXE, windows_args_to_wide(ppArgs, NumArgs)))
+		return true;
 	const auto Slot = ReadSmall(Root / L"active", 64);
 	if(!Slot)
 		return false;
 	const auto Version = SlotVersion(*Slot);
 	if(!Version || *Version <= *ParseVersion(CLIENT_RELEASE_VERSION) || !IsOrdinary(Root / *Slot, true))
 		return false;
-	return StartExe(Root / *Slot / EXE, windows_args_to_wide(ppArgs, NumArgs));
+	return StartExe(ClientExecutable(Root / *Slot), windows_args_to_wide(ppArgs, NumArgs));
 }
 
 void CDDFileUpdate::ConfirmRunning()

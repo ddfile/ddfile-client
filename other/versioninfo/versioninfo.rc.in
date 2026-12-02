@@ -27,7 +27,7 @@ BEGIN
 		VALUE "InternalName",     "${VERSION_EXECUTABLE}\0"
 		VALUE "LegalCopyright",   "Copyright (C) ${VERSION_COMPANY}\0"
 		VALUE "OriginalFilename", "${VERSION_EXECUTABLE}.exe\0"
-		VALUE "ProductName",      "${VERSION_EXECUTABLE}\0"
+		VALUE "ProductName",      "${VERSION_PRODUCT}\0"
 		VALUE "ProductVersion",   "${VERSION_RESOURCE_STRING}\0"
 		END
 	END
