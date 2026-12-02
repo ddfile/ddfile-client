@@ -37,6 +37,12 @@
 #include <utility>
 #include <zlib.h>
 
+#if defined(CONF_FAMILY_WINDOWS)
+#include <base/windows.h>
+#include <windows.h>
+#include <wincrypt.h>
+#endif
+
 namespace
 {
 constexpr const char *VIEWER_API = "https://ddfile.tw/api/viewer";
@@ -44,6 +50,9 @@ constexpr const char *DDNET_DEMOS = "https://ddnet.org/watch/demos/";
 constexpr const char *PLAYER_DEMOS_API = "https://ddfile.tw/api/viewer-player-demos";
 constexpr const char *VIEWER_CONNECT_API = "https://ddfile.tw/api/viewer-connect";
 constexpr const char *VIEWER_CACHE = "ddfile-viewer";
+#if defined(CONF_FAMILY_WINDOWS)
+constexpr const char *VIEWER_DEVICE = "ddfile-viewer/access";
+#endif
 constexpr int64_t MAX_DEMO_BYTES = 64 * 1024 * 1024;
 constexpr float MAX_POSITION_DISTANCE = 3.0f * 32.0f;
 // Stay within the exact float range used by world rendering and collision.
@@ -66,6 +75,22 @@ const char *CanonicalProject(const json_value &Value)
 		return nullptr;
 	const std::string_view Project(Value.u.string.ptr, Value.u.string.length);
 	return Project == "DDNet" ? "DDNet" : Project == "KoG" ? "KoG" : Project == "DDROCK" ? "DDROCK" : nullptr;
+}
+
+bool ValidProof(std::string_view Proof)
+{
+	return Proof.size() == 64 && Proof.find_first_not_of("0123456789abcdef") == std::string_view::npos;
+}
+
+std::string PlaybackTicket(const json_value &Json)
+{
+	const json_value &Ticket = Json["ticket"];
+	if(Ticket.type != json_string || Ticket.u.string.length == 0 || Ticket.u.string.length >= 2048)
+		return {};
+	const std::string_view Value(Ticket.u.string.ptr, Ticket.u.string.length);
+	if(Value.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-") != std::string_view::npos)
+		return {};
+	return std::string(Value);
 }
 
 int BoardPlace(const json_value &Value)
@@ -259,8 +284,15 @@ const char *CDDFileViewer::Open(const char *pPath)
 {
 	if(m_pPlayer || m_ArchiveOpen || Client()->State() != IClient::STATE_ONLINE || !GameClient()->Map()->IsLoaded())
 		return Localize("Viewer needs an active map.");
-	const auto *pLocal = GameClient()->m_Snap.m_pLocalCharacter;
-	m_EntryPosition = pLocal ? std::optional<vec2>(vec2(pLocal->m_X, pLocal->m_Y)) : std::nullopt;
+	const auto &Snap = GameClient()->m_Snap;
+	const CNetObj_Character *pPosition = Snap.m_pLocalCharacter;
+	if(Snap.m_SpecInfo.m_Active)
+	{
+		const int Target = Snap.m_SpecInfo.m_SpectatorId;
+		pPosition = Target >= 0 && Target < MAX_CLIENTS && Snap.m_aCharacters[Target].m_Active ?
+			&Snap.m_aCharacters[Target].m_Cur : nullptr;
+	}
+	m_EntryPosition = pPosition ? std::optional<vec2>(vec2(pPosition->m_X, pPosition->m_Y)) : std::nullopt;
 	if(pPath[0])
 	{
 		const char *pError = PlayLocal(pPath, IStorage::TYPE_ALL_OR_ABSOLUTE);
@@ -269,6 +301,7 @@ const char *CDDFileViewer::Open(const char *pPath)
 		return pError;
 	}
 	m_ViewerPosition = m_EntryPosition;
+	m_DeviceProof = ReadDeviceProof();
 	const char *pProject = ServerProject();
 	m_pServerProject = pProject ? pProject : "auto";
 	m_pArchiveProject = pProject;
@@ -529,6 +562,8 @@ void CDDFileViewer::CancelArchiveRequest()
 	RemoveTemporaryDemo();
 	m_OfficialDownload = false;
 	m_CheckingAvailability = false;
+	m_RenewingDevice = false;
+	m_RenewRun = -1;
 }
 
 void CDDFileViewer::SelectArchive(int Source)
@@ -536,6 +571,7 @@ void CDDFileViewer::SelectArchive(int Source)
 	KeepReplayBehindPicker();
 	CancelArchiveRequest();
 	m_Archive.m_Source = Source;
+	m_TriedDeviceRenewal = false;
 	m_Archive.m_TeamBoard = g_Config.m_ClDdfileViewerTeamRank;
 	m_Archive.m_Count = 0;
 	m_Archive.m_Index = -1;
@@ -558,6 +594,112 @@ void CDDFileViewer::AddArchiveAuthorization(IHttpRequest &Request)
 		Request.Header(("Authorization: Bearer " + m_LoginTicket).c_str());
 }
 
+std::string CDDFileViewer::ReadDeviceProof()
+{
+#if defined(CONF_FAMILY_WINDOWS)
+	IOHANDLE File = Storage()->OpenFile(VIEWER_DEVICE, IOFLAG_READ, IStorage::TYPE_SAVE);
+	if(!File)
+		return {};
+	std::array<unsigned char, 4097> aEncrypted;
+	const auto Size = io_read(File, aEncrypted.data(), aEncrypted.size());
+	io_close(File);
+	if(Size == 0 || Size == aEncrypted.size())
+		return {};
+	DATA_BLOB Input{static_cast<DWORD>(Size), aEncrypted.data()}, Output{};
+	if(!CryptUnprotectData(&Input, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &Output))
+		return {};
+	const std::string_view Value(reinterpret_cast<const char *>(Output.pbData), Output.cbData);
+	const std::string Proof = ValidProof(Value) ? std::string(Value) : std::string();
+	SecureZeroMemory(Output.pbData, Output.cbData);
+	LocalFree(Output.pbData);
+	return Proof;
+#else
+	return {};
+#endif
+}
+
+void CDDFileViewer::SaveDeviceProof(std::string_view Proof)
+{
+#if defined(CONF_FAMILY_WINDOWS)
+	if(!ValidProof(Proof))
+		return;
+	DATA_BLOB Input{static_cast<DWORD>(Proof.size()), reinterpret_cast<BYTE *>(const_cast<char *>(Proof.data()))}, Output{};
+	if(!CryptProtectData(&Input, L"DDFile Viewer", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &Output))
+		return;
+	Storage()->CreateFolder(VIEWER_CACHE, IStorage::TYPE_SAVE);
+	char aTemporary[IO_MAX_PATH_LENGTH];
+	IStorage::FormatTmpPath(aTemporary, sizeof(aTemporary), VIEWER_DEVICE);
+	if(IOHANDLE File = Storage()->OpenFile(aTemporary, IOFLAG_WRITE, IStorage::TYPE_SAVE))
+	{
+		const bool Written = io_write(File, Output.pbData, Output.cbData) == Output.cbData && io_sync(File) == 0;
+		const bool Closed = io_close(File) == 0;
+		if(Written && Closed && Storage()->RenameFile(aTemporary, VIEWER_DEVICE, IStorage::TYPE_SAVE))
+			m_DeviceProof.assign(Proof);
+		else
+			Storage()->RemoveFile(aTemporary, IStorage::TYPE_SAVE);
+	}
+	LocalFree(Output.pbData);
+#endif
+}
+
+bool CDDFileViewer::StartDeviceRenewal(int RunIndex)
+{
+	if(!m_pArchiveProject || m_TriedDeviceRenewal || !ValidProof(m_DeviceProof))
+		return false;
+	m_TriedDeviceRenewal = true;
+	m_RenewingDevice = true;
+	m_RenewRun = RunIndex;
+	m_LoginTicket.clear();
+	m_pArchiveError = nullptr;
+	m_ArchivePickerOpen = true;
+	m_OpeningSince = time_get();
+	char aBody[128];
+	str_format(aBody, sizeof(aBody), "{\"device\":\"%s\",\"project\":\"%s\"}", m_DeviceProof.c_str(), m_pArchiveProject);
+	m_pArchiveRequest = HttpPostJson(VIEWER_CONNECT_API, aBody);
+	m_pArchiveRequest->MaxResponseSize(4096);
+	m_pArchiveRequest->Timeout(CTimeout{4000, 12000, 0, 0});
+	m_pArchiveRequest->FailOnErrorStatus(false);
+	Http()->Run(m_pArchiveRequest);
+	return true;
+}
+
+void CDDFileViewer::FinishDeviceRenewal(const IHttpRequest &Request, int Status)
+{
+	const int RunIndex = std::exchange(m_RenewRun, -1);
+	if(Status == 200)
+	{
+		const std::unique_ptr<json_value, decltype(&json_value_free)> pJson(Request.ResultJson(), json_value_free);
+		if(pJson)
+			m_LoginTicket = PlaybackTicket(*pJson);
+		if(!m_LoginTicket.empty())
+		{
+			if(RunIndex < 0)
+				FetchArchive();
+			else
+				StartDownload(RunIndex);
+			return;
+		}
+	}
+	if(Status == 401)
+	{
+		const auto Stored = ReadDeviceProof();
+#if defined(CONF_FAMILY_WINDOWS)
+		if(Stored == m_DeviceProof)
+			Storage()->RemoveFile(VIEWER_DEVICE, IStorage::TYPE_SAVE);
+#endif
+		m_DeviceProof = Stored == m_DeviceProof ? std::string() : Stored;
+		if(m_DeviceProof.empty())
+			return;
+	}
+	if(Status == 403)
+	{
+		str_format(m_aArchiveError, sizeof(m_aArchiveError), Localize("These demos require %s access on DDFile."), m_pArchiveProject);
+		m_pArchiveError = m_aArchiveError;
+	}
+	else
+		m_pArchiveError = Localize("The DDFile archive is temporarily unavailable.");
+}
+
 void CDDFileViewer::StartLogin()
 {
 	if(m_aLoginProof[0] || !m_pArchiveProject || !m_DDFileAvailable)
@@ -569,7 +711,11 @@ void CDDFileViewer::StartLogin()
 	sha256_str(sha256(m_aLoginProof, sizeof(m_aLoginProof) - 1), aChallenge, sizeof(aChallenge));
 	str_copy(m_aLoginCode, aChallenge);
 	char aUrl[256];
+#if defined(CONF_FAMILY_WINDOWS)
+	str_format(aUrl, sizeof(aUrl), "%s?request=%s&project=%s&remember=1", VIEWER_CONNECT_API, aChallenge, m_pArchiveProject);
+#else
 	str_format(aUrl, sizeof(aUrl), "%s?request=%s&project=%s", VIEWER_CONNECT_API, aChallenge, m_pArchiveProject);
+#endif
 	m_pArchiveError = nullptr;
 	if(!Client()->ViewLink(aUrl))
 	{
@@ -612,11 +758,12 @@ void CDDFileViewer::UpdateLogin()
 			const std::unique_ptr<json_value, decltype(&json_value_free)> pJson(pRequest->ResultJson(), json_value_free);
 			if(pJson)
 			{
-				const json_value &Ticket = (*pJson)["ticket"];
-				if(Ticket.type == json_string && Ticket.u.string.length > 0 && Ticket.u.string.length < 2048 &&
-					std::string_view(Ticket.u.string.ptr, Ticket.u.string.length).find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-") == std::string_view::npos)
+				m_LoginTicket = PlaybackTicket(*pJson);
+				if(!m_LoginTicket.empty())
 				{
-					m_LoginTicket.assign(Ticket.u.string.ptr, Ticket.u.string.length);
+					const json_value &Remember = (*pJson)["remember"];
+					if(Remember.type == json_boolean && Remember.u.boolean)
+						SaveDeviceProof(m_aLoginProof);
 					CancelLogin();
 					if(m_ArchiveOpen && m_Archive.m_Source == 1 && Client()->State() == IClient::STATE_ONLINE)
 						FetchArchive();
@@ -817,6 +964,11 @@ void CDDFileViewer::UpdateArchive()
 		return;
 	const auto pRequest = std::exchange(m_pArchiveRequest, nullptr);
 	const int Status = pRequest->State() == EHttpState::DONE ? pRequest->StatusCode() : 0;
+	if(std::exchange(m_RenewingDevice, false))
+	{
+		FinishDeviceRenewal(*pRequest, Status);
+		return;
+	}
 	if(std::exchange(m_CheckingAvailability, false))
 	{
 		const std::unique_ptr<json_value, decltype(&json_value_free)> pJson(Status == 200 ? pRequest->ResultJson() : nullptr, json_value_free);
@@ -827,6 +979,8 @@ void CDDFileViewer::UpdateArchive()
 			const json_value &Available = (*pJson)["available"];
 			m_DDFileAvailable = Available.type == json_boolean && Available.u.boolean;
 			m_pArchiveError = m_DDFileAvailable ? nullptr : Localize("DDFile has no player demos for this map.");
+			if(m_DDFileAvailable)
+				StartDeviceRenewal();
 		}
 		else
 			m_pArchiveError = Status == 404 ? Localize("DDFile has no player demos for this map.") : Localize("The DDFile archive is temporarily unavailable.");
@@ -908,6 +1062,7 @@ void CDDFileViewer::FinishDownload(int Status, bool Ready)
 				Storage()->RemoveFile(m_aPlayingDemo, IStorage::TYPE_SAVE);
 			str_copy(m_aPlayingDemo, m_aTemporaryDemo);
 			m_aTemporaryDemo[0] = '\0';
+			m_TriedDeviceRenewal = false;
 			if(!m_DDNetHasNoReplay)
 				g_Config.m_ClDdfileViewerSource = m_Archive.m_Source;
 			if(!m_EntryPosition)
@@ -923,16 +1078,22 @@ void CDDFileViewer::FinishDownload(int Status, bool Ready)
 		return;
 	}
 	RemoveTemporaryDemo();
+	if(m_Archive.m_Source == 1 && (Status == 401 || Status == 409) && !m_TriedDeviceRenewal)
+	{
+		if(m_DDFileAvailable && StartDeviceRenewal(m_Archive.m_Index))
+			return;
+		if(!m_DDFileAvailable && m_Archive.m_Index < 0 && (Status == 401 || !m_DeviceProof.empty()))
+		{
+			m_LoginTicket.clear();
+			FetchArchive();
+			return;
+		}
+	}
 	if(Status == 404 && m_Archive.m_Source == 0 && m_Archive.m_Index < 0)
 		pError = Localize("DDNet has no public demo for this map.");
 	if(m_Archive.m_Source == 1 && Status == 401)
 	{
 		m_LoginTicket.clear();
-		if(m_Archive.m_Index < 0)
-		{
-			FetchArchive();
-			return;
-		}
 		pError = Localize("Sign in to DDFile to watch player demos.");
 	}
 	else if(m_Archive.m_Source == 1 && Status == 403)
@@ -986,6 +1147,7 @@ void CDDFileViewer::Close()
 	if(!m_ArchiveOpen && !m_pPlayer)
 		return;
 	CancelArchiveRequest();
+	CancelLogin();
 	ResetPlayback();
 	if(m_aPlayingDemo[0])
 	{
@@ -1674,6 +1836,7 @@ void CDDFileViewer::SwitchArchive()
 
 void CDDFileViewer::ReturnFromArchive()
 {
+	CancelLogin();
 	if(m_ArchiveBehindPicker)
 	{
 		CancelArchiveRequest();
@@ -1691,7 +1854,6 @@ void CDDFileViewer::ReturnFromArchive()
 		m_NextSource = 0;
 	else
 	{
-		CancelLogin();
 		Close();
 	}
 }
@@ -1804,8 +1966,8 @@ void CDDFileViewer::RenderArchivePicker(CUIRect Screen)
 	const bool Loading = m_pArchiveRequest || m_pUnpackJob || (m_pPlayer && m_EntryPosition);
 	if(Loading && time_get() - m_OpeningSince < time_freq() / 5)
 		return;
-	const bool ShowRows = m_Archive.m_Count > 1 && !Loading;
-	const bool ShowSignIn = m_Archive.m_Source == 1 && !Loading && !m_aLoginCode[0] && m_DDFileAvailable && m_LoginTicket.empty();
+	const bool ShowRows = m_Archive.m_Count > 1 && !Loading && (m_Archive.m_Source == 0 || !m_LoginTicket.empty());
+	const bool ShowSignIn = m_Archive.m_Source == 1 && !Loading && !m_aLoginCode[0] && m_DDFileAvailable && m_LoginTicket.empty() && m_DeviceProof.empty();
 	const bool ShowRetry = m_pArchiveError && !Loading && !m_aLoginCode[0] && !ShowSignIn;
 	const bool ShowStatus = !ShowRows || m_pArchiveError;
 	const float RowHeight = std::clamp((Screen.h - 110.0f) / (m_Archive.m_Count + 1), 17.0f, 24.0f);

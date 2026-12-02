@@ -765,13 +765,13 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 			m_DemoPlayerState = DEMOPLAYER_SLICE_SAVE;
 		}
 		Ui()->DoToolTip(&s_SliceSaveButton, &Button, ExportAllowed ?
-			Localize("Export cut as a separate demo") : Localize("Export is available for public and local demos."));
+			Localize("Export cut as a separate demo") : Localize("Loading replay…"));
 	}
 
 	// close button
 	ButtonBar.VSplitRight(ButtonbarHeight, &ButtonBar, &Button);
 	static CButtonContainer s_ExitButton;
-	if(Ui()->DoButton_FontIcon(&s_ExitButton, FontIcon::XMARK, 0, &Button, PlaybackClick) ||
+	if(Ui()->DoButton_FontIcon(&s_ExitButton, FontIcon::XMARK, 0, &Button, InGameViewer ? BUTTONFLAG_LEFT : PlaybackClick) ||
 		(!InGameViewer && Input()->KeyPress(KEY_C) && !GameClient()->m_GameConsole.IsActive() && !DemoPopupOpen))
 	{
 		if(InGameViewer)

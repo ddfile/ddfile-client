@@ -103,6 +103,10 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::optional<CArchiveSelection> m_ArchiveBehindPicker;
 	std::shared_ptr<IHttpRequest> m_pLoginRequest;
 	std::string m_LoginTicket;
+	std::string m_DeviceProof;
+	bool m_RenewingDevice = false;
+	bool m_TriedDeviceRenewal = false;
+	int m_RenewRun = -1;
 	char m_aLoginProof[SHA256_MAXSTRSIZE] = "";
 	char m_aLoginCode[9] = "";
 	std::chrono::steady_clock::time_point m_LoginDeadline;
@@ -166,6 +170,10 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void FetchArchive();
 	void SelectArchive(int Source);
 	void StartLogin();
+	std::string ReadDeviceProof();
+	void SaveDeviceProof(std::string_view Proof);
+	bool StartDeviceRenewal(int RunIndex = -1);
+	void FinishDeviceRenewal(const IHttpRequest &Request, int Status);
 	void UpdateLogin();
 	void CancelLogin();
 	void AddArchiveAuthorization(IHttpRequest &Request);
@@ -216,7 +224,7 @@ public:
 	bool HasArchive() const { return m_ArchiveOpen; }
 	bool ControlsVisible() const { return m_ControlsVisible; }
 	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
-	bool ShowWaitingControls() const { return m_ArchivePickerOpen && m_DDNetHasNoReplay && m_DDFileAvailable && !m_pPlayer; }
+	bool ShowWaitingControls() const { return m_ArchivePickerOpen && m_Archive.m_Source == 1 && m_DDFileAvailable && !m_pPlayer; }
 	bool UsingDDFile() const { return DisplayedArchive().m_Source == 1; }
 	bool CanSwitchArchive() const { return m_ArchiveOpen && (!UsingDDFile() || !m_DDNetHasNoReplay); }
 	void SwitchArchive();
@@ -231,7 +239,7 @@ public:
 	bool &AutoCamera() { return m_AutoCamera; }
 	int &SliceBegin() { return m_SliceBegin; }
 	int &SliceEnd() { return m_SliceEnd; }
-	bool CanExport() const { return m_pPlayer && (!m_ArchiveOpen || !UsingDDFile()); }
+	bool CanExport() const { return m_pPlayer != nullptr; }
 	bool ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void *pUser);
 #if defined(CONF_VIDEORECORDER)
 	bool RenderingVideo() const { return m_VideoReturn.has_value(); }
