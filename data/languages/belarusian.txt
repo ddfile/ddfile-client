@@ -2691,4 +2691,40 @@ Unmute emoticons
 == 
 
 Mute emoticons
-== 
+==
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== Пераключыцца на DDNet
+
+Switch to DDFile
+== Пераключыцца на DDFile
+
+Switch between Rank and TeamRank
+== Пераключыцца паміж Rank і TeamRank
+
+Sign in
+== Увайсці
+
+Return
+== Назад
+
+Choose demo
+== Выбраць дэма
+
+Sign in to DDFile to watch player demos.
+== Увайдзіце ў DDFile, каб глядзець дэма гульцоў.
+
+Confirm code %s in your browser
+== Пацвердзіце код %s у браўзеры
+
+Could not start video rendering.
+== Не ўдалося пачаць стварэнне відэа.
+
+No recorded camera data
+== У дэма няма даных камеры
+
+[DDFile]
+Viewer
+== Прагляд

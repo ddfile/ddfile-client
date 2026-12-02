@@ -3918,13 +3918,7 @@ void CClient::StartVideo(const char *pFilename, bool WithTimestamp)
 		str_format(aFilename, sizeof(aFilename), "videos/%s.mp4", pFilename);
 	}
 
-	// wait for idle, so there is no data race
-	Graphics()->WaitForIdle();
-	// pause the sound device while creating the video instance
-	Sound()->PauseAudioDevice();
-	new CVideo(Graphics(), Sound(), Storage(), Graphics()->ScreenWidth(), Graphics()->ScreenHeight(), m_LocalStartTime, aFilename);
-	Sound()->UnpauseAudioDevice();
-	if(!IVideo::Current()->Start())
+	if(!StartDemoVideo(aFilename))
 	{
 		log_error("videorecorder", "Failed to start recording to '%s'", aFilename);
 		m_DemoPlayer.Stop("Failed to start video recording. See local console for details.");
@@ -3934,7 +3928,24 @@ void CClient::StartVideo(const char *pFilename, bool WithTimestamp)
 	{
 		IVideo::Current()->Pause(true);
 	}
-	log_info("videorecorder", "Recording to '%s'", aFilename);
+}
+
+bool CClient::StartDemoVideo(const char *pFilename)
+{
+	if(IVideo::Current())
+		return false;
+	// The renderer and sound device must not access the recorder while it is being installed.
+	Graphics()->WaitForIdle();
+	Sound()->PauseAudioDevice();
+	new CVideo(Graphics(), Sound(), Storage(), Graphics()->ScreenWidth(), Graphics()->ScreenHeight(), m_LocalStartTime, pFilename);
+	Sound()->UnpauseAudioDevice();
+	if(!IVideo::Current()->Start())
+	{
+		IVideo::Current()->Stop();
+		return false;
+	}
+	log_info("videorecorder", "Recording to '%s'", pFilename);
+	return true;
 }
 
 void CClient::Con_StopVideo(IConsole::IResult *pResult, void *pUserData)

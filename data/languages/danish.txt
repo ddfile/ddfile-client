@@ -2691,4 +2691,40 @@ Unmute emoticons
 == 
 
 Mute emoticons
-== 
+==
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== Skift til DDNet
+
+Switch to DDFile
+== Skift til DDFile
+
+Switch between Rank and TeamRank
+== Skift mellem Rank og TeamRank
+
+Sign in
+== Log ind
+
+Return
+== Tilbage
+
+Choose demo
+== Vælg demo
+
+Sign in to DDFile to watch player demos.
+== Log ind på DDFile for at se spillernes demoer.
+
+Confirm code %s in your browser
+== Bekræft koden %s i din browser
+
+Could not start video rendering.
+== Kunne ikke starte videogengivelsen.
+
+No recorded camera data
+== Ingen optagede kameradata
+
+[DDFile]
+Viewer
+== Afspiller

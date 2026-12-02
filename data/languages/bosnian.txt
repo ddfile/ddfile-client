@@ -1484,7 +1484,7 @@ Cut length
 == 
 
 Render cut to video
-== 
+== Pretvori isječak u video
 
 Please use a different filename
 == 
@@ -2691,4 +2691,40 @@ Moved ingame
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== Prebaci na DDNet
+
+Switch to DDFile
+== Prebaci na DDFile
+
+Switch between Rank and TeamRank
+== Prebaci između Rank i TeamRank
+
+Sign in
+== Prijavi se
+
+Return
+== Povratak
+
+Choose demo
+== Odaberi snimak
+
+Sign in to DDFile to watch player demos.
+== Prijavi se na DDFile za gledanje snimaka igrača.
+
+Confirm code %s in your browser
+== Potvrdi kôd %s u pregledniku
+
+Could not start video rendering.
+== Prikazivanje videa nije moglo početi.
+
+No recorded camera data
+== Nema snimljenih podataka kamere
+
+[DDFile]
+Viewer
+== Pregled

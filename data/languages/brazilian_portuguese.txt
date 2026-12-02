@@ -2691,4 +2691,40 @@ Always predict frozen players
 == 
 
 No country flags match your filter criteria
-== 
+==
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== Mudar para DDNet
+
+Switch to DDFile
+== Mudar para DDFile
+
+Switch between Rank and TeamRank
+== Alternar entre Rank e TeamRank
+
+Sign in
+== Entrar
+
+Return
+== Voltar
+
+Choose demo
+== Escolher demo
+
+Sign in to DDFile to watch player demos.
+== Entre no DDFile para assistir aos demos dos jogadores.
+
+Confirm code %s in your browser
+== Confirme o código %s no navegador
+
+Could not start video rendering.
+== Não foi possível iniciar a renderização do vídeo.
+
+No recorded camera data
+== Sem dados de câmera gravados
+
+[DDFile]
+Viewer
+== Reprodução

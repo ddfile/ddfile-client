@@ -2759,3 +2759,27 @@ Retry
 
 Choose demo
 == Aufnahme auswählen
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== Zu DDNet wechseln
+
+Switch to DDFile
+== Zu DDFile wechseln
+
+Switch between Rank and TeamRank
+== Zwischen Rank und TeamRank wechseln
+
+Sign in
+== Anmelden
+
+Return
+== Zurück
+
+Could not start video rendering.
+== Das Rendern des Videos konnte nicht gestartet werden.
+
+[DDFile]
+Viewer
+== Wiedergabe

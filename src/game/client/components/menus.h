@@ -344,6 +344,7 @@ protected:
 	CLineInputBuffered<IO_MAX_PATH_LENGTH> m_DemoSearchInput;
 #if defined(CONF_VIDEORECORDER)
 	CLineInputBuffered<IO_MAX_PATH_LENGTH> m_DemoRenderInput;
+	char m_aViewerCutPath[IO_MAX_PATH_LENGTH] = "";
 #endif
 	int m_DemolistSelectedIndex;
 	bool m_DemolistSelectedReveal = false;
@@ -485,6 +486,9 @@ protected:
 	void RenderDemoPlayerSliceSavePopup(CUIRect MainView, IDemoPlayer &Player, bool InGameViewer, int SliceBegin, int SliceEnd);
 public:
 	bool CloseViewerCutPopup();
+#if defined(CONF_VIDEORECORDER)
+	bool RenderViewerVideoPopup(CUIRect Screen);
+#endif
 private:
 	bool m_DemoBrowserListInitialized = false;
 	void RenderDemoBrowser(CUIRect MainView);

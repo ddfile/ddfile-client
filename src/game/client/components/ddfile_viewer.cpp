@@ -16,6 +16,9 @@
 #include <engine/shared/packer.h>
 #include <engine/storage.h>
 #include <engine/textrender.h>
+#if defined(CONF_VIDEORECORDER)
+#include <engine/client/video.h>
+#endif
 
 #include <generated/client_data.h>
 
@@ -43,7 +46,6 @@ constexpr int64_t MAX_DEMO_BYTES = 64 * 1024 * 1024;
 constexpr float MAX_POSITION_DISTANCE = 3.0f * 32.0f;
 // Stay within the exact float range used by world rendering and collision.
 constexpr int MAX_SCENE_COORDINATE = 1 << 23;
-const SPopupMenuId RECORDS_POPUP{};
 
 int BoardPlace(const json_value &Value)
 {
@@ -203,6 +205,7 @@ const char *CDDFileViewer::Open(const char *pPath)
 		return pError;
 	}
 	m_ViewerPosition = m_EntryPosition;
+	m_DDNetHasNoReplay = false;
 	m_ArchiveOpen = true;
 	m_OpeningSince = time_get();
 	SelectArchive(g_Config.m_ClDdfileViewerSource);
@@ -219,9 +222,9 @@ const char *CDDFileViewer::ReplayName() const
 	return m_ArchiveRunIndex >= 0 ? m_aArchiveRuns[m_ArchiveRunIndex].m_aName : "";
 }
 
-const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType)
+const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType, bool UseVideo)
 {
-	auto pPlayer = std::make_unique<CDemoPlayer>(&m_Delta, &m_Delta, false);
+	auto pPlayer = std::make_unique<CDemoPlayer>(&m_Delta, &m_Delta, UseVideo);
 	CDemoHeader Header;
 	CTimelineMarkers Markers;
 	CMapInfo Map;
@@ -260,6 +263,7 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType)
 	m_Current = {};
 	m_Previous = {};
 	m_pPlayer = std::move(pPlayer);
+	m_ReplayStorageType = StorageType;
 	m_pPlayer->SetListener(this);
 	m_pPlayer->Play();
 	if(!m_pPlayer->IsPlaying())
@@ -369,7 +373,6 @@ void CDDFileViewer::SelectArchive(int Source)
 	m_pUnpackJob.reset();
 	StopPlayback();
 	m_Source = Source;
-	g_Config.m_ClDdfileViewerSource = Source;
 	m_ArchiveRunCount = 0;
 	m_ArchiveRunIndex = -1;
 	m_NextRunIndex = -1;
@@ -575,6 +578,61 @@ bool CDDFileViewer::ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void
 	return Editor.Slice(m_pPlayer->Filename(), pPath, m_SliceBegin, m_SliceEnd, pfnFilter, pUser);
 }
 
+#if defined(CONF_VIDEORECORDER)
+const char *CDDFileViewer::RenderCut(const char *pCutPath, const char *pVideoName, int SpeedIndex, bool StartPaused)
+{
+	if(!CanExport() || IVideo::Current())
+		return Localize("Could not start video rendering.");
+	const auto *pInfo = m_pPlayer->BaseInfo();
+	m_VideoReturn = CVideoReturn{m_pPlayer->Filename(), m_ReplayStorageType, pInfo->m_CurrentTick, pInfo->m_Speed,
+		pInfo->m_Paused, m_SliceBegin, m_SliceEnd};
+	ResetPlayback();
+	m_EntryPosition.reset();
+	if(const char *pError = PlayLocal(pCutPath, IStorage::TYPE_SAVE, true))
+	{
+		RestoreAfterVideo();
+		return pError;
+	}
+
+	m_pPlayer->SetSpeedIndex(SpeedIndex);
+	if(!Client()->StartDemoVideo(pVideoName))
+	{
+		RestoreAfterVideo();
+		return Localize("Could not start video rendering.");
+	}
+	if(StartPaused)
+	{
+		m_pPlayer->Pause();
+		IVideo::Current()->Pause(true);
+	}
+	return nullptr;
+}
+
+void CDDFileViewer::RestoreAfterVideo()
+{
+	const auto Saved = std::exchange(m_VideoReturn, std::nullopt);
+	ResetPlayback();
+	if(const char *pError = PlayLocal(Saved->m_Path.c_str(), Saved->m_StorageType))
+	{
+		Close();
+		GameClient()->m_Menus.PopupWarning(Localize("Viewer", "DDFile"), pError, Localize("Ok"), std::chrono::nanoseconds::zero());
+		return;
+	}
+	m_Current = {};
+	m_Previous = {};
+	if(!m_pPlayer->SetPos(Saved->m_Tick))
+	{
+		Close();
+		return;
+	}
+	m_pPlayer->SetSpeed(Saved->m_Speed);
+	if(Saved->m_Paused)
+		m_pPlayer->Pause();
+	m_SliceBegin = Saved->m_SliceBegin;
+	m_SliceEnd = Saved->m_SliceEnd;
+}
+#endif
+
 void CDDFileViewer::UpdateArchive()
 {
 	if(!m_pArchiveRequest->Done())
@@ -585,7 +643,13 @@ void CDDFileViewer::UpdateArchive()
 	{
 		if(Status == 200)
 			m_ArchiveRunCount = ReadArchiveResponse(*pRequest);
-		if(m_Source == 1 && Status == 200)
+		if(m_Source == 0 && (Status == 404 || (Status == 200 && m_ArchiveRunCount == 0)))
+		{
+			m_DDNetHasNoReplay = true;
+			SelectArchive(1);
+			return;
+		}
+		if(m_Source == 1 && Status == 200 && m_ArchiveRunCount != 1)
 		{
 			m_pArchiveError = m_ArchiveRunCount > 0 ? nullptr : Localize("DDFile has no player demos for this map.");
 			return;
@@ -696,13 +760,18 @@ void CDDFileViewer::ReleaseGameInput()
 
 void CDDFileViewer::StopPlayback()
 {
+	ResetPlayback();
+	RemoveTemporaryDemo();
+}
+
+void CDDFileViewer::ResetPlayback()
+{
 	if(m_pPlayer && m_pPlayer->IsPlaying())
 		m_pPlayer->Stop();
 	m_pPlayer.reset();
 	m_SliceBegin = -1;
 	m_SliceEnd = -1;
 	ReleaseReplayMap();
-	RemoveTemporaryDemo();
 	ResetReplayEffects();
 	GameClient()->m_Sounds.SetViewerAudioActive(false);
 }
@@ -716,6 +785,9 @@ void CDDFileViewer::Close()
 	m_pArchiveRequest.reset();
 	m_pUnpackJob.reset();
 	StopPlayback();
+#if defined(CONF_VIDEORECORDER)
+	m_VideoReturn.reset();
+#endif
 	GameClient()->m_Menus.CloseViewerCutPopup();
 	m_ArchiveOpen = false;
 	m_ArchiveRunCount = 0;
@@ -723,6 +795,7 @@ void CDDFileViewer::Close()
 	m_NextRunIndex = -1;
 	m_NextSource = -1;
 	m_ArchivePickerOpen = false;
+	m_ControlsVisible = true;
 	m_OfficialDownload = false;
 	m_pArchiveError = nullptr;
 	m_ViewerPosition.reset();
@@ -782,23 +855,69 @@ void CDDFileViewer::OnUpdate()
 		FindStartPosition();
 		return;
 	}
+#if defined(CONF_VIDEORECORDER)
+	if(m_VideoReturn && !IVideo::Current())
+	{
+		RestoreAfterVideo();
+		return;
+	}
+	if(m_VideoReturn)
+	{
+		IVideo::Current()->NextVideoFrame();
+		IVideo::Current()->NextAudioFrameTimeline([this](short *pFinalOut, unsigned Frames) { Sound()->Mix(pFinalOut, Frames); });
+	}
+#endif
 	m_CollectReplayEvents = !m_pPlayer->BaseInfo()->m_Paused;
 	m_pPlayer->Update();
 	m_CollectReplayEvents = false;
 	if(!m_pPlayer->IsPlaying())
+	{
+#if defined(CONF_VIDEORECORDER)
+		if(m_VideoReturn)
+		{
+			RestoreAfterVideo();
+			return;
+		}
+#endif
 		Close();
+	}
 }
 
 bool CDDFileViewer::OnInput(const IInput::CEvent &Event)
 {
 	if(!Active())
 		return false;
+#if defined(CONF_VIDEORECORDER)
+	if(m_VideoReturn && (Event.m_Flags & IInput::FLAG_PRESS))
+	{
+		if(Event.m_Key == KEY_ESCAPE)
+			RestoreAfterVideo();
+		else if(Event.m_Key == KEY_SPACE && m_pPlayer)
+		{
+			if(m_pPlayer->BaseInfo()->m_Paused)
+				m_pPlayer->Unpause();
+			else
+				m_pPlayer->Pause();
+			if(IVideo::Current())
+				IVideo::Current()->Pause(m_pPlayer->BaseInfo()->m_Paused);
+		}
+		return true;
+	}
+#endif
 	if((Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
 	{
-		if(RecordsMenuOpen())
-			Ui()->ClosePopupMenu(&RECORDS_POPUP);
-		else if(!GameClient()->m_Menus.CloseViewerCutPopup())
-			Close();
+		if(Ui()->IsPopupOpen())
+			Ui()->ClosePopupMenus();
+		else if(GameClient()->m_Menus.CloseViewerCutPopup())
+			Ui()->ClearHotkeys();
+		else if(PlaybackVisible())
+		{
+			m_ControlsVisible = !m_ControlsVisible;
+			Ui()->SetHotItem(nullptr);
+			Ui()->SetActiveItem(nullptr);
+		}
+		else
+			ReturnFromArchive();
 		return true;
 	}
 	Ui()->OnInput(Event);
@@ -1160,7 +1279,7 @@ void CDDFileViewer::FindStartPosition()
 			if(!m_pPlayer->SetPos(WantedTick))
 			{
 				Close();
-				GameClient()->m_Menus.PopupWarning(Localize("Viewer"), Localize("Could not seek in the demo."), Localize("Ok"), std::chrono::nanoseconds::zero());
+				GameClient()->m_Menus.PopupWarning(Localize("Viewer", "DDFile"), Localize("Could not seek in the demo."), Localize("Ok"), std::chrono::nanoseconds::zero());
 				return;
 			}
 			m_pPlayer->Unpause();
@@ -1298,113 +1417,87 @@ void CDDFileViewer::RenderPlaybackUi()
 	Ui()->SetMouseSlow(false);
 	Ui()->Update();
 	CUIRect Screen = *Ui()->Screen();
-	const bool Return = PlaybackVisible() && GameClient()->m_Menus.RenderDemoPlayer(Screen, *m_pPlayer, true);
+	auto &Menus = GameClient()->m_Menus;
+	bool Return = false;
+	if(PlaybackVisible())
+	{
+#if defined(CONF_VIDEORECORDER)
+		if(!RenderingVideo() && !Menus.RenderViewerVideoPopup(Screen))
+#endif
+			Return = Menus.RenderDemoPlayer(Screen, *m_pPlayer, true);
+	}
 	if(!PlaybackVisible())
 		RenderArchivePicker(Screen);
 	Ui()->RenderPopupMenus();
-	GameClient()->m_Tooltips.OnRender();
-	RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
+	if((!PlaybackVisible() || ControlsVisible())
+#if defined(CONF_VIDEORECORDER)
+		&& !RenderingVideo()
+#endif
+	)
+	{
+		GameClient()->m_Tooltips.OnRender();
+		RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
+	}
 	Ui()->FinishCheck();
 	Ui()->ClearHotkeys();
 	if(Return)
 		Close();
 }
 
-bool CDDFileViewer::RecordsMenuOpen() const
+void CDDFileViewer::SwitchArchive()
 {
-	return Ui()->IsPopupOpen(&RECORDS_POPUP);
+	if(!CanSwitchArchive())
+		return;
+	const int Source = 1 - m_Source;
+	g_Config.m_ClDdfileViewerSource = Source;
+	m_ArchivePickerOpen = true;
+	m_NextSource = Source;
 }
 
-void CDDFileViewer::ToggleRecordsMenu(const CUIRect &Anchor)
+void CDDFileViewer::ReturnFromArchive()
 {
-	if(RecordsMenuOpen())
+	if(m_Source == 1 && !m_DDNetHasNoReplay)
+		SwitchArchive();
+	else
+		Close();
+}
+
+const char *CDDFileViewer::CurrentBoard() const
+{
+	if(m_ArchiveRunIndex < 0)
+		return "";
+	const auto &Run = m_aArchiveRuns[m_ArchiveRunIndex];
+	return BoardName(Run.m_Rank, Run.m_TeamRank);
+}
+
+int CDDFileViewer::OtherBoardRun() const
+{
+	if(m_ArchiveRunIndex < 0)
+		return -1;
+	const auto &Run = m_aArchiveRuns[m_ArchiveRunIndex];
+	const bool HasRank = Run.m_Rank >= 0;
+	const bool HasTeamRank = Run.m_TeamRank >= 0;
+	if(HasRank == HasTeamRank)
+		return -1;
+	for(int Index = 0; Index < m_ArchiveRunCount; ++Index)
 	{
-		Ui()->ClosePopupMenu(&RECORDS_POPUP);
-		return;
+		const auto &Candidate = m_aArchiveRuns[Index];
+		if(HasRank ? Candidate.m_TeamRank >= 0 : Candidate.m_Rank >= 0)
+			return Index;
 	}
-	const float ExtraRows = m_ArchiveRunCount <= 1 ? 0.0f : m_Source == 0 ? 2.0f : 1.0f;
-	const float Width = 132.0f;
-	const float Height = 10.0f + 16.0f * (2.0f + ExtraRows) + (ExtraRows ? 6.0f : 0.0f);
-	const float X = std::max(8.0f, Anchor.x + Anchor.w - Width);
-	const float Above = Anchor.y - Height - 24.0f;
-	const float Y = Above >= 8.0f ? Above : Anchor.y + Anchor.h + 24.0f;
-	SPopupMenuProperties Props;
-	Props.m_BackgroundColor = ColorRGBA(0.11f, 0.12f, 0.14f, 0.98f);
-	Ui()->DoPopupMenu(&RECORDS_POPUP, X, Y, Width, Height, this, [](void *pContext, CUIRect View, bool Active) {
-		auto &Viewer = *static_cast<CDDFileViewer *>(pContext);
-		static CButtonContainer s_aSources[2];
-		for(int Source = 0; Source < 2; ++Source)
-		{
-			CUIRect Row;
-			View.HSplitTop(16.0f, &Row, &View);
-			const bool Selected = Source == Viewer.m_Source;
-			const char *pSource = Source == 0 ? "DDNet" : "DDFile";
-			char aLabel[96];
-			str_copy(aLabel, pSource);
-			if(Selected && Viewer.m_ArchiveRunCount == 1)
-			{
-				const CArchiveRun &Run = Viewer.m_aArchiveRuns[0];
-				if(const char *pBoard = BoardName(Run.m_Rank, Run.m_TeamRank); pBoard[0])
-					str_format(aLabel, sizeof(aLabel), "%s · %s", pSource, pBoard);
-			}
-			const ColorRGBA OldColor = Viewer.TextRender()->GetTextColor();
-			Viewer.TextRender()->TextColor(Source == 0 ? ColorRGBA(1.0f, 0.83f, 0.35f, 1.0f) : ColorRGBA(1.0f, 0.60f, 0.24f, 1.0f));
-			const bool Clicked = Viewer.Ui()->DoButton_PopupMenu(&s_aSources[Source], aLabel, &Row, 10.0f,
-				TEXTALIGN_ML, 5.0f, true, Active && !Selected);
-			Viewer.TextRender()->TextColor(OldColor);
-			if(Selected)
-			{
-				Row.VMargin(5.0f, &Row);
-				Viewer.Ui()->DoLabel(&Row, "•", 10.0f, TEXTALIGN_MR);
-			}
-			if(Clicked)
-			{
-				Viewer.m_NextSource = Source;
-				Viewer.m_ArchivePickerOpen = true;
-				return CUi::POPUP_CLOSE_CURRENT;
-			}
-		}
-		if(Viewer.m_ArchiveRunCount <= 1)
-			return CUi::POPUP_KEEP_OPEN;
+	return -1;
+}
 
-		CUIRect Divider;
-		View.HSplitTop(6.0f, &Divider, &View);
-		Divider.HMargin(2.5f, &Divider);
-		Divider.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.14f), IGraphics::CORNER_NONE, 0.0f);
-		if(Viewer.m_Source == 1)
-		{
-			static CButtonContainer s_ChooseDemo;
-			if(Viewer.Ui()->DoButton_PopupMenu(&s_ChooseDemo, Localize("Choose demo"), &View, 10.0f, TEXTALIGN_ML, 5.0f, true, Active))
-			{
-				Viewer.m_NextSource = 1;
-				return CUi::POPUP_CLOSE_CURRENT;
-			}
-			return CUi::POPUP_KEEP_OPEN;
-		}
-
-		static CButtonContainer s_aPublicRuns[2];
-		for(int Index = 0; Index < Viewer.m_ArchiveRunCount && Index < 2; ++Index)
-		{
-			const CArchiveRun &Run = Viewer.m_aArchiveRuns[Index];
-			CUIRect Row;
-			View.HSplitTop(16.0f, &Row, &View);
-			const bool Selected = Index == Viewer.m_ArchiveRunIndex;
-			if(Viewer.Ui()->DoButton_PopupMenu(&s_aPublicRuns[Index], BoardName(Run.m_Rank, Run.m_TeamRank), &Row, 10.0f,
-				   TEXTALIGN_ML, 5.0f, true, Active && !Selected))
-			{
-				g_Config.m_ClDdfileViewerTeamRank = Run.m_TeamRank >= 0;
-				Viewer.m_NextRunIndex = Index;
-				Viewer.m_ArchivePickerOpen = true;
-				return CUi::POPUP_CLOSE_CURRENT;
-			}
-			if(Selected)
-			{
-				Row.VMargin(5.0f, &Row);
-				Viewer.Ui()->DoLabel(&Row, "•", 10.0f, TEXTALIGN_MR);
-			}
-		}
-		return CUi::POPUP_KEEP_OPEN;
-	}, Props);
+void CDDFileViewer::SwitchBoard()
+{
+	const int Index = OtherBoardRun();
+	if(Index < 0)
+		return;
+	const auto &Run = m_aArchiveRuns[Index];
+	if((Run.m_Rank >= 0) != (Run.m_TeamRank >= 0))
+		g_Config.m_ClDdfileViewerTeamRank = Run.m_TeamRank >= 0;
+	m_ArchivePickerOpen = true;
+	m_NextRunIndex = Index;
 }
 
 void CDDFileViewer::RenderArchivePicker(CUIRect Screen)
@@ -1413,37 +1506,28 @@ void CDDFileViewer::RenderArchivePicker(CUIRect Screen)
 		return;
 
 	const bool Loading = m_pArchiveRequest || m_pUnpackJob || (m_pPlayer && m_EntryPosition);
-	const bool ShowRows = m_ArchiveRunCount > 0 && !Loading;
+	const bool ShowRows = m_ArchiveRunCount > 1 && !Loading;
 	const bool ShowSignIn = m_Source == 1 && !Loading && !m_aLoginCode[0] && m_LoginTicket.empty();
 	const bool ShowRetry = m_pArchiveError && !Loading && !m_aLoginCode[0] && !ShowSignIn;
-	const float RowHeight = std::clamp((Screen.h - 135.0f) / (m_ArchiveRunCount + 1), 17.0f, 24.0f);
-	const float Height = 65.0f + (ShowRows ? m_ArchiveRunCount * RowHeight : RowHeight) +
-		(ShowRows && m_pArchiveError ? RowHeight : 0.0f);
-	const float Width = std::min(345.0f, Screen.w - 24.0f);
+	const bool ShowStatus = !ShowRows || m_pArchiveError;
+	const float RowHeight = std::clamp((Screen.h - 110.0f) / (m_ArchiveRunCount + 1), 17.0f, 24.0f);
+	const float Height = 45.0f + (ShowRows ? (m_ArchiveRunCount + 1) * RowHeight : 0.0f) + (ShowStatus ? 30.0f : 0.0f);
+	const bool Compact = !ShowRows && (!m_pArchiveError || ShowSignIn);
+	const float Width = std::min(Compact ? 270.0f : 345.0f, Screen.w - 24.0f);
 	CUIRect Panel{Screen.x + (Screen.w - Width) / 2.0f, Screen.y + (Screen.h - Height) / 2.0f, Width, Height};
 	Panel.Draw(ColorRGBA(0.10f, 0.11f, 0.13f, 0.97f), IGraphics::CORNER_ALL, 7.0f);
-	Panel.Margin(8.0f, &Panel);
+	Panel.Margin(9.0f, &Panel);
 
 	auto &Menus = GameClient()->m_Menus;
-	CUIRect Tabs, Left, Right;
-	Panel.HSplitTop(20.0f, &Tabs, &Panel);
-	Tabs.VSplitRight(70.0f, &Left, &Right);
-	static CButtonContainer s_OtherSource;
-	const ColorRGBA OldColor = TextRender()->GetTextColor();
-	const ColorRGBA DdnetColor(1.0f, 0.83f, 0.35f, 1.0f), DdfileColor(1.0f, 0.60f, 0.24f, 1.0f);
-	TextRender()->TextColor(m_Source == 0 ? DdnetColor : DdfileColor);
-	Ui()->DoLabel(&Left, m_Source == 0 ? "DDNet" : "DDFile", 12.0f, TEXTALIGN_ML);
-	TextRender()->TextColor(m_Source == 0 ? DdfileColor : DdnetColor);
-	if(Ui()->DoButton_PopupMenu(&s_OtherSource, m_Source == 0 ? "DDFile" : "DDNet", &Right, 11.0f, TEXTALIGN_MR, 5.0f, true))
-		m_NextSource = 1 - m_Source;
-	TextRender()->TextColor(OldColor);
-	Panel.HSplitTop(5.0f, nullptr, &Panel);
-
 	SLabelProperties LabelProps;
 	LabelProps.m_EllipsisAtEnd = true;
 	LabelProps.m_EnableWidthCheck = false;
 	if(ShowRows)
 	{
+		CUIRect Title;
+		Panel.HSplitTop(RowHeight, &Title, &Panel);
+		Ui()->DoLabel(&Title, Localize("Choose demo"), 12.0f, TEXTALIGN_MC);
+
 		static CButtonContainer s_aRuns[8];
 		for(int Index = 0; Index < m_ArchiveRunCount; ++Index)
 		{
@@ -1452,11 +1536,7 @@ void CDDFileViewer::RenderArchivePicker(CUIRect Screen)
 			Panel.HSplitTop(RowHeight, &Row, &Panel);
 			Row.HSplitBottom(3.0f, &Row, nullptr);
 			if(Ui()->DoButton_PopupMenu(&s_aRuns[Index], "", &Row, 10.0f, TEXTALIGN_ML, 5.0f, true))
-			{
-				if(m_Source == 0 && (Run.m_Rank >= 0) != (Run.m_TeamRank >= 0))
-					g_Config.m_ClDdfileViewerTeamRank = Run.m_TeamRank >= 0;
 				m_NextRunIndex = Index;
-			}
 			Row.VMargin(6.0f, &Row);
 			const char *pBoard = BoardName(Run.m_Rank, Run.m_TeamRank);
 			const float FontSize = std::min(10.0f, Row.h * 0.60f);
@@ -1469,7 +1549,7 @@ void CDDFileViewer::RenderArchivePicker(CUIRect Screen)
 		}
 	}
 
-	if(!ShowRows || m_pArchiveError)
+	if(ShowStatus)
 	{
 		char aLoginStatus[192];
 		const char *pStatus = m_pArchiveError;
@@ -1481,24 +1561,32 @@ void CDDFileViewer::RenderArchivePicker(CUIRect Screen)
 		else if(!pStatus)
 			pStatus = Loading ? Localize("Loading replay…") : Localize("Sign in to DDFile to watch player demos.");
 		CUIRect Status;
-		Panel.HSplitTop(RowHeight, &Status, &Panel);
-		LabelProps.m_MaxWidth = Status.w;
-		Ui()->DoLabel(&Status, pStatus, 11.0f, TEXTALIGN_MC, LabelProps);
+		Panel.HSplitTop(27.0f, &Status, &Panel);
+		SLabelProperties StatusProps;
+		StatusProps.m_MaxWidth = Status.w;
+		Ui()->DoLabel(&Status, pStatus, 11.0f, TEXTALIGN_MC, StatusProps);
+		Panel.HSplitTop(3.0f, nullptr, &Panel);
 	}
 
 	CUIRect Actions, Return;
-	Panel.HSplitTop(22.0f, &Actions, nullptr);
-	Actions.VSplitRight(85.0f, &Actions, &Return);
-	Actions.VSplitRight(5.0f, &Actions, nullptr);
-	static CButtonContainer s_Action, s_Return;
-	if((ShowSignIn || ShowRetry) &&
-		Menus.DoButton_Menu(&s_Action, ShowSignIn ? Localize("Sign in with DDFile") : Localize("Retry"), 0, &Actions))
+	Panel.HSplitBottom(22.0f, nullptr, &Actions);
+	if(ShowSignIn || ShowRetry)
 	{
-		if(ShowSignIn)
-			StartLogin();
-		else
-			m_NextSource = m_Source;
+		Actions.VSplitMid(&Actions, &Return, 8.0f);
+		static CButtonContainer s_Action;
+		if(Menus.DoButton_Menu(&s_Action, ShowSignIn ? Localize("Sign in") : Localize("Retry"), 0, &Actions))
+		{
+			if(ShowSignIn)
+				StartLogin();
+			else
+				m_NextSource = m_Source;
+		}
 	}
-	if(Menus.DoButton_Menu(&s_Return, Localize("Return (Esc)"), 0, &Return))
-		Close();
+	else
+	{
+		Actions.VMargin(std::max(0.0f, (Actions.w - 120.0f) / 2.0f), &Return);
+	}
+	static CButtonContainer s_Return;
+	if(Menus.DoButton_Menu(&s_Return, Localize("Return"), 0, &Return))
+		ReturnFromArchive();
 }

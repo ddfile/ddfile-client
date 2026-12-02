@@ -1647,7 +1647,7 @@ Cut length
 == 
 
 Render cut to video
-== 
+== 切り抜きを動画に書き出す
 
 Please use a different filename
 == 
@@ -2691,4 +2691,40 @@ Moved ingame
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== DDNet に切り替え
+
+Switch to DDFile
+== DDFile に切り替え
+
+Switch between Rank and TeamRank
+== Rank と TeamRank を切り替え
+
+Sign in
+== ログイン
+
+Return
+== 戻る
+
+Choose demo
+== デモを選択
+
+Sign in to DDFile to watch player demos.
+== プレイヤーのデモを見るには DDFile にログインしてください。
+
+Confirm code %s in your browser
+== ブラウザーでコード %s を確認してください
+
+Could not start video rendering.
+== 動画の書き出しを開始できませんでした。
+
+No recorded camera data
+== カメラの記録データがありません
+
+[DDFile]
+Viewer
+== 再生

@@ -2691,4 +2691,40 @@ Mute emoticons
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== رفتن به DDNet
+
+Switch to DDFile
+== رفتن به DDFile
+
+Switch between Rank and TeamRank
+== جابه‌جایی میان Rank و TeamRank
+
+Sign in
+== ورود
+
+Return
+== بازگشت
+
+Choose demo
+== انتخاب دمو
+
+Sign in to DDFile to watch player demos.
+== برای دیدن دموهای بازیکنان وارد DDFile شوید.
+
+Confirm code %s in your browser
+== کد %s را در مرورگر تأیید کنید
+
+Could not start video rendering.
+== پردازش ویدیو آغاز نشد.
+
+No recorded camera data
+== داده‌ای از دوربین ضبط نشده است
+
+[DDFile]
+Viewer
+== پخش

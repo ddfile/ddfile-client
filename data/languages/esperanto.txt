@@ -2001,7 +2001,7 @@ Cut length
 == 
 
 Render cut to video
-== 
+== Konverti la eltranĉaĵon al video
 
 All combined
 == 
@@ -2691,4 +2691,40 @@ Spree
 == 
 
 Best
-== 
+==
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== Ŝanĝi al DDNet
+
+Switch to DDFile
+== Ŝanĝi al DDFile
+
+Switch between Rank and TeamRank
+== Ŝanĝi inter Rank kaj TeamRank
+
+Sign in
+== Ensaluti
+
+Return
+== Reiri
+
+Choose demo
+== Elekti demonstraĵon
+
+Sign in to DDFile to watch player demos.
+== Ensalutu en DDFile por spekti demonstraĵojn de ludantoj.
+
+Confirm code %s in your browser
+== Konfirmu la kodon %s en via retumilo
+
+Could not start video rendering.
+== Ne eblis komenci la videokreadon.
+
+No recorded camera data
+== Neniuj registritaj kameraaj datumoj
+
+[DDFile]
+Viewer
+== Ludilo

@@ -108,9 +108,9 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 {
 	if(InGameViewer)
 		UpdateColors();
-	const bool MenuActive = InGameViewer || m_MenuActive;
-	const bool DemoPopupOpen = m_DemoPlayerState != DEMOPLAYER_NONE;
 	auto &Viewer = GameClient()->m_DDFileViewer;
+	const bool MenuActive = InGameViewer ? Viewer.ControlsVisible() : m_MenuActive;
+	const bool DemoPopupOpen = m_DemoPlayerState != DEMOPLAYER_NONE;
 	int &SliceBegin = InGameViewer ? Viewer.SliceBegin() : g_Config.m_ClDemoSliceBegin;
 	int &SliceEnd = InGameViewer ? Viewer.SliceEnd() : g_Config.m_ClDemoSliceEnd;
 	const IDemoPlayer::CInfo *pInfo = Player.BaseInfo();
@@ -766,7 +766,8 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	// close button
 	ButtonBar.VSplitRight(ButtonbarHeight, &ButtonBar, &Button);
 	static CButtonContainer s_ExitButton;
-	if(Ui()->DoButton_FontIcon(&s_ExitButton, FontIcon::XMARK, 0, &Button, BUTTONFLAG_LEFT) || (Input()->KeyPress(KEY_C) && !GameClient()->m_GameConsole.IsActive() && !DemoPopupOpen))
+	if(Ui()->DoButton_FontIcon(&s_ExitButton, FontIcon::XMARK, 0, &Button, BUTTONFLAG_LEFT) ||
+		(!InGameViewer && Input()->KeyPress(KEY_C) && !GameClient()->m_GameConsole.IsActive() && !DemoPopupOpen))
 	{
 		if(InGameViewer)
 			return true;
@@ -800,23 +801,43 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 		GameClient()->m_Tooltips.DoToolTip(&s_AutoCameraButton, &Button,
 			InGameViewer && !Viewer.CanUseAutoCamera() ? Localize("No recorded camera data") : Localize("Toggle auto camera"));
 	}
-	if(InGameViewer && Viewer.HasArchive())
-	{
-		ButtonBar.VSplitRight(Margins, &ButtonBar, nullptr);
-		ButtonBar.VSplitRight(ButtonbarHeight, &ButtonBar, &Button);
-		static CButtonContainer s_RecordsButton;
-		if(Ui()->DoButton_FontIcon(&s_RecordsButton, FontIcon::FOLDER_OPEN, Viewer.RecordsMenuOpen(), &Button, BUTTONFLAG_LEFT) && !DemoPopupOpen)
-			Viewer.ToggleRecordsMenu(Button);
-		GameClient()->m_Tooltips.DoToolTip(&s_RecordsButton, &Button, Localize("Recordings"));
-	}
-
 	// demo name
 	char aDemoName[IO_MAX_PATH_LENGTH];
 	char aBuf[IO_MAX_PATH_LENGTH + 128];
 	if(InGameViewer)
 	{
 		Player.GetDemoName(aDemoName, sizeof(aDemoName));
-		str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Viewer"), Viewer.ReplayName()[0] ? Viewer.ReplayName() : aDemoName);
+		const float FontSize = ButtonbarHeight * 0.5f;
+		const auto DrawLink = [&](const CUIRect &Rect, const char *pLabel, const char *pTooltip, CButtonContainer &Id) {
+			Ui()->DoLabel(&Rect, pLabel, FontSize, TEXTALIGN_ML);
+			if(!pTooltip)
+				return false;
+			CUIRect Underline = Rect;
+			Underline.w = TextRender()->TextWidth(FontSize, pLabel);
+			Underline.y += (Rect.h + FontSize) / 2.0f;
+			Underline.h = 1.0f;
+			Underline.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Ui()->HotItem() == &Id ? 0.9f : 0.45f), IGraphics::CORNER_NONE, 0.0f);
+			GameClient()->m_Tooltips.DoToolTip(&Id, &Rect, pTooltip);
+			return !DemoPopupOpen && !Ui()->IsPopupOpen() && Ui()->DoButtonLogic(&Id, 0, &Rect, BUTTONFLAG_LEFT);
+		};
+		const char *pBoard = Viewer.CurrentBoard();
+		if(pBoard[0])
+		{
+			CUIRect Board;
+			NameBar.VSplitRight(TextRender()->TextWidth(FontSize, pBoard) + 1.0f, &NameBar, &Board);
+			NameBar.VSplitRight(8.0f, &NameBar, nullptr);
+			static CButtonContainer s_BoardButton;
+			if(DrawLink(Board, pBoard, Viewer.CanSwitchBoard() ? Localize("Switch between Rank and TeamRank") : nullptr, s_BoardButton))
+				Viewer.SwitchBoard();
+		}
+		const char *pSource = Viewer.HasArchive() ? (Viewer.UsingDDFile() ? "DDFile" : "DDNet") : Localize("Viewer", "DDFile");
+		CUIRect Source;
+		NameBar.VSplitLeft(TextRender()->TextWidth(FontSize, pSource), &Source, &NameBar);
+		static CButtonContainer s_SourceButton;
+		const char *pSwitchSource = Viewer.CanSwitchArchive() ? (Viewer.UsingDDFile() ? Localize("Switch to DDNet") : Localize("Switch to DDFile")) : nullptr;
+		if(DrawLink(Source, pSource, pSwitchSource, s_SourceButton))
+			Viewer.SwitchArchive();
+		str_format(aBuf, sizeof(aBuf), ": %s", Viewer.ReplayName()[0] ? Viewer.ReplayName() : aDemoName);
 	}
 	else
 	{
@@ -857,6 +878,17 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 
 bool CMenus::CloseViewerCutPopup()
 {
+#if defined(CONF_VIDEORECORDER)
+	if(m_aViewerCutPath[0])
+	{
+		m_aViewerCutPath[0] = '\0';
+		m_Popup = POPUP_NONE;
+		m_DemoRenderInput.Clear();
+		Ui()->ClosePopupMenus();
+		Ui()->SetActiveItem(nullptr);
+		return true;
+	}
+#endif
 	if(m_DemoPlayerState != DEMOPLAYER_SLICE_SAVE)
 		return false;
 	m_DemoPlayerState = DEMOPLAYER_NONE;
@@ -924,7 +956,7 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView, IDemoPlayer &Playe
 	}
 #if defined(CONF_VIDEORECORDER)
 	static int s_RenderCut = 0;
-	if(!InGameViewer && DoButton_CheckBox(&s_RenderCut, Localize("Render cut to video"), s_RenderCut, &RenderCutCheckBox))
+	if(DoButton_CheckBox(&s_RenderCut, Localize("Render cut to video"), s_RenderCut, &RenderCutCheckBox))
 	{
 		s_RenderCut ^= 1;
 	}
@@ -989,7 +1021,19 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView, IDemoPlayer &Playe
 		{
 			s_ConfirmPopupContext.Reset();
 			if(GameClient()->m_DDFileViewer.ExportCut(aPath, CMenus::DemoFilterChat, &s_RemoveChat))
+			{
 				CloseViewerCutPopup();
+#if defined(CONF_VIDEORECORDER)
+				if(s_RenderCut)
+				{
+					str_copy(m_aViewerCutPath, aPath);
+					m_Popup = POPUP_RENDER_DEMO;
+					m_StartPaused = false;
+					m_DemoRenderInput.Set(m_DemoSliceInput.GetString());
+					Ui()->SetActiveItem(&m_DemoRenderInput);
+				}
+#endif
+			}
 			else
 			{
 				s_MessagePopupContext.ErrorColor();

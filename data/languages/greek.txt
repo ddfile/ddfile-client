@@ -1187,7 +1187,7 @@ Remove chat
 == 
 
 Render cut to video
-== 
+== Μετατροπή αποσπάσματος σε βίντεο
 
 Please use a different filename
 == 
@@ -2691,4 +2691,40 @@ Moved ingame
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== Μετάβαση στο DDNet
+
+Switch to DDFile
+== Μετάβαση στο DDFile
+
+Switch between Rank and TeamRank
+== Εναλλαγή μεταξύ Rank και TeamRank
+
+Sign in
+== Σύνδεση
+
+Return
+== Επιστροφή
+
+Choose demo
+== Επιλογή επανάληψης
+
+Sign in to DDFile to watch player demos.
+== Συνδεθείτε στο DDFile για να δείτε τις επαναλήψεις των παικτών.
+
+Confirm code %s in your browser
+== Επιβεβαιώστε τον κωδικό %s στο πρόγραμμα περιήγησης
+
+Could not start video rendering.
+== Δεν ήταν δυνατή η έναρξη της δημιουργίας βίντεο.
+
+No recorded camera data
+== Δεν υπάρχουν καταγεγραμμένα δεδομένα κάμερας
+
+[DDFile]
+Viewer
+== Αναπαραγωγή

@@ -99,6 +99,8 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int m_SliceEnd = -1;
 	bool m_ArchiveOpen = false;
 	bool m_ArchivePickerOpen = false;
+	bool m_ControlsVisible = true;
+	bool m_DDNetHasNoReplay = false;
 	bool m_OfficialDownload = false;
 	bool m_AutoCamera = true;
 	int64_t m_OpeningSince = 0;
@@ -117,8 +119,23 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::deque<CReplayEvent> m_QueuedEvents;
 	std::vector<ISound::CVoiceHandle> m_vReplayVoices;
 	std::optional<double> m_LastEffectTick;
+	int m_ReplayStorageType = 0;
+#if defined(CONF_VIDEORECORDER)
+	struct CVideoReturn
+	{
+		std::string m_Path;
+		int m_StorageType;
+		int m_Tick;
+		float m_Speed;
+		bool m_Paused;
+		int m_SliceBegin;
+		int m_SliceEnd;
+	};
+	std::optional<CVideoReturn> m_VideoReturn;
+	void RestoreAfterVideo();
+#endif
 
-	const char *PlayLocal(const char *pPath, int StorageType);
+	const char *PlayLocal(const char *pPath, int StorageType, bool UseVideo = false);
 	bool LoadReplayMap(CDemoPlayer &Player, const CMapInfo &MapInfo);
 	void ReleaseReplayMap();
 	void FetchArchive();
@@ -128,11 +145,14 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void CancelLogin();
 	void AddArchiveAuthorization(IHttpRequest &Request);
 	void RenderArchivePicker(CUIRect Screen);
+	void ReturnFromArchive();
+	int OtherBoardRun() const;
 	int ReadArchiveResponse(const IHttpRequest &Request);
 	void StartDownload(int RunIndex, bool TryOfficial = true);
 	void UpdateArchive();
 	void FinishDownload(int Status, bool Ready);
 	void StopPlayback();
+	void ResetPlayback();
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
 	int ReplayFocus() const;
@@ -161,8 +181,13 @@ public:
 	bool Opening() const { return m_ArchiveOpen && !Active() && !m_pArchiveError; }
 	bool ShowOpeningIndicator() const;
 	bool HasArchive() const { return m_ArchiveOpen; }
-	bool RecordsMenuOpen() const;
-	void ToggleRecordsMenu(const CUIRect &Anchor);
+	bool ControlsVisible() const { return m_ControlsVisible; }
+	bool UsingDDFile() const { return m_Source == 1; }
+	bool CanSwitchArchive() const { return m_ArchiveOpen && (!UsingDDFile() || !m_DDNetHasNoReplay); }
+	void SwitchArchive();
+	const char *CurrentBoard() const;
+	bool CanSwitchBoard() const { return OtherBoardRun() >= 0; }
+	void SwitchBoard();
 	const char *Open(const char *pPath);
 	const char *ReplayName() const;
 	bool CanUseAutoCamera() const;
@@ -171,6 +196,10 @@ public:
 	int &SliceEnd() { return m_SliceEnd; }
 	bool CanExport() const { return m_pPlayer && (!m_ArchiveOpen || m_Source == 0); }
 	bool ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void *pUser);
+#if defined(CONF_VIDEORECORDER)
+	bool RenderingVideo() const { return m_VideoReturn.has_value(); }
+	const char *RenderCut(const char *pCutPath, const char *pVideoName, int SpeedIndex, bool StartPaused);
+#endif
 	void Close();
 	void ResetReplayEffects();
 	void OnInit() override;

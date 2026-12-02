@@ -2759,3 +2759,27 @@ Retry
 
 Choose demo
 == 选择录像
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== 切换到 DDNet
+
+Switch to DDFile
+== 切换到 DDFile
+
+Switch between Rank and TeamRank
+== 在 Rank 和 TeamRank 之间切换
+
+Sign in
+== 登录
+
+Return
+== 返回
+
+Could not start video rendering.
+== 无法开始渲染视频。
+
+[DDFile]
+Viewer
+== 回放

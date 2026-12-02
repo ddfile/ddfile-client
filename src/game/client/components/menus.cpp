@@ -672,9 +672,9 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 					!Viewer.Opening())
 				{
 					if(const char *pError = Viewer.Open(g_Config.m_DdfileViewerDemo))
-						PopupWarning(Localize("Viewer"), pError, Localize("Ok"), 0s);
+						PopupWarning(Localize("Viewer", "DDFile"), pError, Localize("Ok"), 0s);
 				}
-				GameClient()->m_Tooltips.DoToolTip(&s_ViewerButton, &Button, Localize("Viewer"));
+				GameClient()->m_Tooltips.DoToolTip(&s_ViewerButton, &Button, Localize("Viewer", "DDFile"));
 			}
 
 			Box.VSplitRight(10.0f, &Box, nullptr);
@@ -1588,6 +1588,7 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 		{
 			m_DemoRenderInput.Clear();
 			m_Popup = POPUP_NONE;
+			m_aViewerCutPath[0] = '\0';
 		}
 
 		static CButtonContainer s_ButtonOk;
@@ -1625,7 +1626,7 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 		Box.HSplitBottom(10.0f, &Box, nullptr);
 		Row.VSplitMid(&ShowChatCheckbox, &UseSoundsCheckbox, 20.0f);
 
-		if(DoButton_CheckBox(&g_Config.m_ClVideoShowChat, Localize("Show chat"), g_Config.m_ClVideoShowChat, &ShowChatCheckbox))
+		if(!m_aViewerCutPath[0] && DoButton_CheckBox(&g_Config.m_ClVideoShowChat, Localize("Show chat"), g_Config.m_ClVideoShowChat, &ShowChatCheckbox))
 			g_Config.m_ClVideoShowChat ^= 1;
 
 		if(DoButton_CheckBox(&g_Config.m_ClVideoSndEnable, Localize("Use sounds"), g_Config.m_ClVideoSndEnable, &UseSoundsCheckbox))
@@ -1635,7 +1636,7 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 		Box.HSplitBottom(20.0f, &Box, &Row);
 		Row.VSplitMid(&Row, &ShowHudButton, 20.0f);
 
-		if(DoButton_CheckBox(&g_Config.m_ClVideoShowhud, Localize("Show ingame HUD"), g_Config.m_ClVideoShowhud, &ShowHudButton))
+		if(!m_aViewerCutPath[0] && DoButton_CheckBox(&g_Config.m_ClVideoShowhud, Localize("Show ingame HUD"), g_Config.m_ClVideoShowhud, &ShowHudButton))
 			g_Config.m_ClVideoShowhud ^= 1;
 
 		// slowdown
@@ -2266,13 +2267,35 @@ void CMenus::RenderPopupLoading(CUIRect Screen)
 }
 
 #if defined(CONF_VIDEORECORDER)
+bool CMenus::RenderViewerVideoPopup(CUIRect Screen)
+{
+	if(!m_aViewerCutPath[0] && m_Popup != POPUP_MESSAGE)
+		return false;
+	if(m_Popup == POPUP_NONE)
+		return false;
+	RenderPopupFullscreen(Screen);
+	return true;
+}
+
 void CMenus::PopupConfirmDemoReplaceVideo()
 {
 	char aBuf[IO_MAX_PATH_LENGTH];
 	str_format(aBuf, sizeof(aBuf), "%s/%s.demo", m_aCurrentDemoFolder, m_aCurrentDemoSelectionName);
 	char aVideoName[IO_MAX_PATH_LENGTH];
 	str_copy(aVideoName, m_DemoRenderInput.GetString());
-	const char *pError = Client()->DemoPlayer_Render(aBuf, m_DemolistStorageType, aVideoName, m_Speed, m_StartPaused);
+	const bool ViewerCut = m_aViewerCutPath[0] != '\0';
+	const char *pError;
+	if(ViewerCut)
+	{
+		char aVideoPath[IO_MAX_PATH_LENGTH];
+		str_format(aVideoPath, sizeof(aVideoPath), "videos/%s", aVideoName);
+		if(!str_endswith(aVideoPath, ".mp4"))
+			str_append(aVideoPath, ".mp4");
+		pError = GameClient()->m_DDFileViewer.RenderCut(m_aViewerCutPath, aVideoPath, m_Speed, m_StartPaused);
+	}
+	else
+		pError = Client()->DemoPlayer_Render(aBuf, m_DemolistStorageType, aVideoName, m_Speed, m_StartPaused);
+	m_aViewerCutPath[0] = '\0';
 	m_Speed = DEMO_SPEED_INDEX_DEFAULT;
 	m_StartPaused = false;
 	m_LastPauseChange = -1.0f;

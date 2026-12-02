@@ -2691,4 +2691,40 @@ Always predict frozen players
 == 
 
 No country flags match your filter criteria
-== 
+==
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== DDNet(으)로 전환
+
+Switch to DDFile
+== DDFile(으)로 전환
+
+Switch between Rank and TeamRank
+== Rank와 TeamRank 간 전환
+
+Sign in
+== 로그인
+
+Return
+== 돌아가기
+
+Choose demo
+== 데모 선택
+
+Sign in to DDFile to watch player demos.
+== 플레이어 데모를 보려면 DDFile에 로그인하세요.
+
+Confirm code %s in your browser
+== 브라우저에서 코드 %s 확인
+
+Could not start video rendering.
+== 영상 렌더링을 시작하지 못했습니다.
+
+No recorded camera data
+== 기록된 카메라 데이터 없음
+
+[DDFile]
+Viewer
+== 재생

@@ -1862,7 +1862,7 @@ Cut length
 == 
 
 Render cut to video
-== 
+== Converter o fragmento en vídeo
 
 Please use a different filename
 == 
@@ -2691,4 +2691,40 @@ Moved ingame
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer controls
+
+Switch to DDNet
+== Cambiar a DDNet
+
+Switch to DDFile
+== Cambiar a DDFile
+
+Switch between Rank and TeamRank
+== Alternar entre Rank e TeamRank
+
+Sign in
+== Iniciar sesión
+
+Return
+== Volver
+
+Choose demo
+== Escoller unha demo
+
+Sign in to DDFile to watch player demos.
+== Inicia sesión en DDFile para ver as demos dos xogadores.
+
+Confirm code %s in your browser
+== Confirma o código %s no navegador
+
+Could not start video rendering.
+== Non se puido iniciar a renderización do vídeo.
+
+No recorded camera data
+== Non hai datos de cámara gravados
+
+[DDFile]
+Viewer
+== Reprodución
