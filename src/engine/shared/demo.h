@@ -186,6 +186,7 @@ public:
 	void Stop(const char *pErrorMessage = "");
 	void SetSpeed(float Speed) override;
 	void SetSpeedIndex(int SpeedIndex) override;
+	int SpeedIndex() const { return m_SpeedIndex; }
 	void AdjustSpeedIndex(int Offset) override;
 	bool SeekPercent(float Percent) override;
 	bool SeekTime(float Seconds) override;
