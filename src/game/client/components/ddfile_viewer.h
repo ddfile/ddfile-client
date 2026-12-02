@@ -64,14 +64,17 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		int m_Camera = -1;
 		int m_Rank = -1;
 		int m_TeamRank = -1;
+		bool m_Mirrored = true;
 	};
 
+	static constexpr int MAX_ARCHIVE_RUNS = 10;
 	struct CArchiveSelection
 	{
-		std::array<CArchiveRun, 8> m_Runs;
+		std::array<CArchiveRun, MAX_ARCHIVE_RUNS> m_Runs;
 		int m_Count = 0;
 		int m_Index = -1;
 		int m_Source = 0;
+		bool m_TeamBoard = false;
 	};
 
 	struct CReplayEvent
@@ -170,6 +173,12 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void ReturnFromArchive();
 	void KeepReplayBehindPicker();
 	const CArchiveSelection &DisplayedArchive() const { return m_ArchiveBehindPicker ? *m_ArchiveBehindPicker : m_Archive; }
+	struct CBoardRuns
+	{
+		std::array<int, MAX_ARCHIVE_RUNS> m_aIndices{};
+		int m_Count = 0;
+	};
+	static CBoardRuns BoardRuns(const CArchiveSelection &Archive, bool Team);
 	int OtherBoardRun() const;
 	int ReadArchiveResponse(const IHttpRequest &Request);
 	void StartDownload(int RunIndex, bool TryOfficial = true);
@@ -214,6 +223,8 @@ public:
 	const char *CurrentBoard() const;
 	bool CanSwitchBoard() const { return OtherBoardRun() >= 0; }
 	void SwitchBoard();
+	int ReplaySeries(int &Position) const;
+	void SwitchRun();
 	const char *Open(const char *pPath);
 	const char *ReplayName() const;
 	bool CanUseAutoCamera() const;

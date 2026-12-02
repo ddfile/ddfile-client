@@ -6,11 +6,11 @@ The Viewer opens recordings for your current map while you stay connected. When 
 
 ## Install the Windows preview
 
-1. Download `DDFile-Client-windows.zip` from the closed preview for [DDNet](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.14-ddnet), [TClient](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.14) or [BestClient](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.14-bestclient).
+1. Open [GitHub Releases](https://github.com/ddfile/ddfile-client/releases) and pick the ZIP under Assets. Each release lists DDNet, TClient and BestClient builds in that order.
 2. Extract each build into its own folder and launch `DDNet.exe`. Each build uses its own signed update channel.
 3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Select **×** in the player to return to the game. **Esc** toggles the playback controls.
 
-The bottom bar remembers your choice of **DDNet** or **DDFile**. DDNet shows public server replays. Use Rank and Teamrank to switch when distinct recordings are available. DDFile shows player demos from the shared archive. To watch them, sign in to DDFile in your browser, check the matching code, and approve playback. Your account needs the DDNet role. You'll sign in again when the playback authorization expires or you restart the client.
+The bottom bar remembers your choice of **DDNet** or **DDFile**. DDNet shows public server replays. Click the demo name to cycle through the recordings in its category. The counter shows the current recording and the number available. Click Rank or TeamRank to switch categories. DDFile shows player demos from the shared archive. To watch them, sign in to DDFile in your browser, check the matching code, and approve playback. Your account needs the role for the server’s project. You'll sign in again when the playback authorization expires or you restart the client.
 
 Replays use the map version stored in the recording. If the gameplay layout changed, playback starts from the beginning. Mark a cut with the controls after the speed indicator. Public and local demo cuts can be exported to the `demos` folder.
 
@@ -19,7 +19,7 @@ The client uses `%APPDATA%\DDNet`, or an existing `%APPDATA%\Teeworlds` folder w
 ## Before public releases
 
 1. Test Viewer sign-in, role checks, and complete protected demo downloads with real accounts from several Russian networks. If Cloudflare prevents reliable access, verify a Viewer endpoint on independent infrastructure for the whole flow, including downloads with short-lived authorization. Check that recordings remain restricted to entitled accounts.
-2. Update the website and release the builds in DDNet, TClient, BestClient order.
+2. Update the website and list the DDNet, TClient and BestClient downloads under one GitHub release.
 
 ## Update a private preview
 
@@ -31,7 +31,7 @@ For a local update, place the release's `update.json` and `DDFile-Client-update.
 
 Keep using the original executable to launch the client. Updated releases are stored beside it and the new version becomes active after it renders its first frame.
 
-A release maintainer prepares the update ZIP from the CPack archive with `scripts/make_windows_update_archive.py` and signs it with `scripts/sign_windows_update.ps1`. The update ZIP includes the compatibility entry expected by previous versions. The signer uses the `DDFile.Client.Updates.v1` Windows CNG key. Official closed releases build with `-DDDFILE_UPDATE_FEED=https://ddfile.tw/api/client-updates`. Local builds default to the staged-package workflow.
+The private update feed keeps a separate signed channel for each build. A release maintainer prepares the update ZIP from the CPack archive with `scripts/make_windows_update_archive.py` and signs it with `scripts/sign_windows_update.ps1`. The update ZIP includes the compatibility entry expected by previous versions. The signer uses the `DDFile.Client.Updates.v1` Windows CNG key. Official closed releases build with `-DDDFILE_UPDATE_FEED=https://ddfile.tw/api/client-updates`. Local builds default to the staged-package workflow.
 
 ## Build from source
 

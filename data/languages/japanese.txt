@@ -2701,6 +2701,9 @@ Switch to DDNet
 Switch to DDFile
 == DDFile に切り替え
 
+Next demo
+== 次のデモ
+
 Switch between Rank and TeamRank
 == Rank と TeamRank を切り替え
 

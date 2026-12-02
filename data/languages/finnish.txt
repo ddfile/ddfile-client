@@ -2701,6 +2701,9 @@ Switch to DDNet
 Switch to DDFile
 == Vaihda lähteeseen DDFile
 
+Next demo
+== Seuraava demo
+
 Switch between Rank and TeamRank
 == Vaihda Rankin ja TeamRankin välillä
 

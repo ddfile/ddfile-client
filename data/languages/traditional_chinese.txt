@@ -2701,6 +2701,9 @@ Switch to DDNet
 Switch to DDFile
 == 切換至 DDFile
 
+Next demo
+== 下一段錄影
+
 Switch between Rank and TeamRank
 == 在 Rank 與 TeamRank 之間切換
 

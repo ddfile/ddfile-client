@@ -2701,6 +2701,9 @@ Switch to DDNet
 Switch to DDFile
 == Превключване към DDFile
 
+Next demo
+== Следващо демо
+
 Switch between Rank and TeamRank
 == Превключване между Rank и TeamRank
 

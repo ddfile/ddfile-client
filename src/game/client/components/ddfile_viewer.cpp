@@ -485,7 +485,7 @@ std::shared_ptr<IHttpRequest> CDDFileViewer::ArchiveListRequest(int Source, cons
 	EscapeUrl(aMap, GameClient()->Map()->BaseName());
 	char aUrl[512];
 	str_format(aUrl, sizeof(aUrl), "%s?map=%s&boards=2&project=%s%s", Source == 0 ? VIEWER_API : PLAYER_DEMOS_API,
-		aMap, pProject, Availability ? "&available=1" : "");
+		aMap, pProject, Source == 0 ? "&series=1" : Availability ? "&available=1" : "");
 	auto pRequest = HttpGet(aUrl);
 	pRequest->Timeout(CTimeout{4000, 12000, 0, 0});
 	pRequest->MaxResponseSize(16 * 1024);
@@ -518,6 +518,7 @@ void CDDFileViewer::SelectArchive(int Source)
 	KeepReplayBehindPicker();
 	CancelArchiveRequest();
 	m_Archive.m_Source = Source;
+	m_Archive.m_TeamBoard = g_Config.m_ClDdfileViewerTeamRank;
 	m_Archive.m_Count = 0;
 	m_Archive.m_Index = -1;
 	m_NextRunIndex = -1;
@@ -659,9 +660,13 @@ int CDDFileViewer::ReadArchiveResponse(const IHttpRequest &Request)
 			FormatUuid(Uuid, Entry.m_aId, sizeof(Entry.m_aId));
 			const json_value &Camera = Run["camera"];
 			Entry.m_Camera = Camera.type == json_integer && Camera.u.integer >= 0 && Camera.u.integer < MAX_CLIENTS ? (int)Camera.u.integer : -1;
+			const json_value &Mirrored = Run["mirrored"];
+			Entry.m_Mirrored = Mirrored.type != json_boolean || Mirrored.u.boolean;
 			const json_value &Blob = Run["demo"];
 			if(OfficialBlob(Blob))
 				str_copy(Entry.m_aOfficialBlob, Blob.u.string.ptr);
+			else if(!Entry.m_Mirrored)
+				continue;
 		}
 		if(Name.type == json_string)
 			str_copy(Entry.m_aName, Name.u.string.ptr);
@@ -683,6 +688,8 @@ void CDDFileViewer::StartDownload(int RunIndex, bool TryOfficial)
 	Storage()->CreateFolder(VIEWER_CACHE, IStorage::TYPE_SAVE);
 	str_format(m_aTemporaryDemo, sizeof(m_aTemporaryDemo), "%s/preview-%d-%lld.demo", VIEWER_CACHE, process_id(), (long long)time_get());
 	const CArchiveRun &Run = m_Archive.m_Runs[RunIndex];
+	if((Run.m_Rank >= 0) != (Run.m_TeamRank >= 0))
+		m_Archive.m_TeamBoard = Run.m_TeamRank >= 0;
 	m_OfficialDownload = TryOfficial && m_Archive.m_Source == 0 && Run.m_aOfficialBlob[0];
 	char aUrl[512];
 	if(m_OfficialDownload)
@@ -830,26 +837,15 @@ void CDDFileViewer::UpdateArchive()
 				SelectArchive(1);
 			return;
 		}
-		if(m_Archive.m_Source == 1 && Status == 200 && m_Archive.m_Count != 1)
+		if(m_Archive.m_Source == 1 && Status == 200 && m_Archive.m_Count == 0)
 		{
-			m_pArchiveError = m_Archive.m_Count > 0 ? nullptr : Localize("DDFile has no player demos for this map.");
+			m_pArchiveError = Localize("DDFile has no player demos for this map.");
 			return;
 		}
 		if(m_Archive.m_Count > 0)
 		{
-			int RunIndex = 0;
-			if(g_Config.m_ClDdfileViewerTeamRank)
-			{
-				for(int Index = 0; Index < m_Archive.m_Count; ++Index)
-				{
-					if(m_Archive.m_Runs[Index].m_TeamRank >= 0)
-					{
-						RunIndex = Index;
-						break;
-					}
-				}
-			}
-			StartDownload(RunIndex);
+			const auto Board = BoardRuns(m_Archive, m_Archive.m_TeamBoard);
+			StartDownload(Board.m_Count ? Board.m_aIndices[0] : 0);
 			return;
 		}
 		FinishDownload(Status, false);
@@ -903,7 +899,7 @@ void CDDFileViewer::FinishDownload(int Status, bool Ready)
 		}
 		m_EntryPosition = PreviousPosition;
 	}
-	if(m_OfficialDownload && m_Archive.m_Index >= 0)
+	if(m_OfficialDownload && m_Archive.m_Index >= 0 && m_Archive.m_Runs[m_Archive.m_Index].m_Mirrored)
 	{
 		StartDownload(m_Archive.m_Index, false);
 		return;
@@ -1696,13 +1692,63 @@ void CDDFileViewer::KeepReplayBehindPicker()
 	}
 }
 
+CDDFileViewer::CBoardRuns CDDFileViewer::BoardRuns(const CArchiveSelection &Archive, bool Team)
+{
+	CBoardRuns Result;
+	const auto Place = [&](int Index) {
+		const auto &Run = Archive.m_Runs[Index];
+		return Team ? Run.m_TeamRank : Run.m_Rank;
+	};
+	for(int Index = 0; Index < Archive.m_Count; ++Index)
+	{
+		if(Place(Index) >= 0)
+			Result.m_aIndices[Result.m_Count++] = Index;
+	}
+	const auto Order = [&](int Index) {
+		const int Rank = Place(Index);
+		return std::pair(Rank > 0 ? Rank : 1000000001, Index);
+	};
+	std::sort(Result.m_aIndices.begin(), Result.m_aIndices.begin() + Result.m_Count,
+		[&](int A, int B) { return Order(A) < Order(B); });
+	return Result;
+}
+
 const char *CDDFileViewer::CurrentBoard() const
 {
 	const auto &Archive = DisplayedArchive();
 	if(Archive.m_Index < 0)
 		return "";
 	const auto &Run = Archive.m_Runs[Archive.m_Index];
-	return BoardName(Run.m_Rank, Run.m_TeamRank);
+	const auto Rank = BoardRuns(Archive, false);
+	const auto Team = BoardRuns(Archive, true);
+	if(Rank.m_Count == 1 && Team.m_Count == 1 && Rank.m_aIndices[0] == Team.m_aIndices[0])
+		return BoardName(Run.m_Rank, Run.m_TeamRank);
+	return Archive.m_TeamBoard ? BoardName(-1, Run.m_TeamRank) : BoardName(Run.m_Rank, -1);
+}
+
+int CDDFileViewer::ReplaySeries(int &Position) const
+{
+	const auto &Archive = DisplayedArchive();
+	const auto Board = BoardRuns(Archive, Archive.m_TeamBoard);
+	Position = 0;
+	for(int Index = 0; Index < Board.m_Count; ++Index)
+	{
+		if(Board.m_aIndices[Index] == Archive.m_Index)
+			Position = Index + 1;
+	}
+	return Board.m_Count;
+}
+
+void CDDFileViewer::SwitchRun()
+{
+	int Position;
+	const int Count = ReplaySeries(Position);
+	if(m_ArchivePickerOpen || !Position || Count < 2)
+		return;
+	const auto Board = BoardRuns(m_Archive, m_Archive.m_TeamBoard);
+	KeepReplayBehindPicker();
+	m_ArchivePickerOpen = true;
+	m_NextRunIndex = Board.m_aIndices[Position % Count];
 }
 
 int CDDFileViewer::OtherBoardRun() const
@@ -1710,18 +1756,13 @@ int CDDFileViewer::OtherBoardRun() const
 	const auto &Archive = DisplayedArchive();
 	if(Archive.m_Index < 0)
 		return -1;
-	const auto &Run = Archive.m_Runs[Archive.m_Index];
-	const bool HasRank = Run.m_Rank >= 0;
-	const bool HasTeamRank = Run.m_TeamRank >= 0;
-	if(HasRank == HasTeamRank)
+	const auto Other = BoardRuns(Archive, !Archive.m_TeamBoard);
+	if(!Other.m_Count)
 		return -1;
-	for(int Index = 0; Index < Archive.m_Count; ++Index)
-	{
-		const auto &Candidate = Archive.m_Runs[Index];
-		if(HasRank ? Candidate.m_TeamRank >= 0 : Candidate.m_Rank >= 0)
-			return Index;
-	}
-	return -1;
+	if(Other.m_Count == 1 && Other.m_aIndices[0] == Archive.m_Index &&
+		BoardRuns(Archive, Archive.m_TeamBoard).m_Count == 1)
+		return -1;
+	return Other.m_aIndices[0];
 }
 
 void CDDFileViewer::SwitchBoard()
@@ -1729,12 +1770,14 @@ void CDDFileViewer::SwitchBoard()
 	const int Index = OtherBoardRun();
 	if(m_ArchivePickerOpen || Index < 0)
 		return;
-	const auto &Run = m_Archive.m_Runs[Index];
-	if((Run.m_Rank >= 0) != (Run.m_TeamRank >= 0))
-		g_Config.m_ClDdfileViewerTeamRank = Run.m_TeamRank >= 0;
-	KeepReplayBehindPicker();
-	m_ArchivePickerOpen = true;
-	m_NextRunIndex = Index;
+	if(Index != m_Archive.m_Index)
+	{
+		KeepReplayBehindPicker();
+		m_ArchivePickerOpen = true;
+		m_NextRunIndex = Index;
+	}
+	m_Archive.m_TeamBoard = !m_Archive.m_TeamBoard;
+	g_Config.m_ClDdfileViewerTeamRank = m_Archive.m_TeamBoard;
 }
 
 void CDDFileViewer::RenderArchivePicker(CUIRect Screen)
@@ -1767,7 +1810,7 @@ void CDDFileViewer::RenderArchivePicker(CUIRect Screen)
 		Panel.HSplitTop(RowHeight, &Title, &Panel);
 		Ui()->DoLabel(&Title, Localize("Choose demo"), 12.0f, TEXTALIGN_MC);
 
-		static CButtonContainer s_aRuns[8];
+		static CButtonContainer s_aRuns[MAX_ARCHIVE_RUNS];
 		for(int Index = 0; Index < m_Archive.m_Count; ++Index)
 		{
 			const CArchiveRun &Run = m_Archive.m_Runs[Index];
