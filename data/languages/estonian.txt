@@ -2732,6 +2732,9 @@ Switch to DDNet
 Switch to DDFile
 == Lülitu DDFile peale
 
+Next demo
+== Järgmine demo
+
 Switch between Rank and TeamRank
 == Vaheta Ranki ja TeamRanki vahel
 

@@ -2,8 +2,9 @@
 
 This experimental Viewer build uses DDNet 20.2.1. It lets players test in-game demo playback and helps prepare the Viewer for upstream integration.
 
-- Extract the Windows preview into its own directory and run `DDNet.exe`.
+- Download `01-DDNet-windows.zip` from [GitHub Releases](https://github.com/ddfile/ddfile-client/releases), extract it into its own directory and run `DDNet.exe`.
 - On a server, open **Esc** and select **Viewer** beside the editor. The controls show the replay source and the available Rank or TeamRank recording.
+- Click the demo name to cycle through available recordings, or click Rank or TeamRank to switch categories.
 - DDNet recordings are public. DDFile player demos require browser sign-in and access to the recording's project.
 - Viewer preferences and temporary files use `ddfile-viewer` inside the usual DDNet or Teeworlds settings folder. A portable `storage.cfg` can select a different folder.
 - Windows preview updates use a signed `ddnet/windows-x64` feed. Use **Update now** in the start menu when it offers a build.

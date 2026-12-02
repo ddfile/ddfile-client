@@ -21,7 +21,7 @@ extern const char *GIT_SHORTREV_HASH;
 #define GAME_NETVERSION7 "0.7 802f1be60a05665f"
 
 #define CLIENT_WINDOW_TITLE "DDFile"
-#define CLIENT_RELEASE_VERSION "0.1.14"
+#define CLIENT_RELEASE_VERSION "0.1.15"
 #define CLIENT_UPDATE_VARIANT "ddnet"
 
 #endif
