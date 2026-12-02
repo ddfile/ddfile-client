@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Afspeler
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Voor deze demo's heb je toegang tot %s op DDFile nodig.

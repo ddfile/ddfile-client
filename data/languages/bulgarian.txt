@@ -933,7 +933,7 @@ Waiting for local server to start…
 == 
 
 Cancel
-== 
+== Отказ
 
 Error checking player name
 == 
@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Преглед
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Тези записи изискват достъп до %s в DDFile.

@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == پخش
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== برای دیدن این دموها باید در DDFile به %s دسترسی داشته باشید.

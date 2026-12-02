@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Oynatma
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Bu demoları izləmək üçün DDFile-da %s layihəsinə giriş lazımdır.

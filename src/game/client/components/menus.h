@@ -774,7 +774,7 @@ public:
 	void DemolistPopulate();
 	void RefreshFilteredDemos();
 	void DemoSeekTick(IDemoPlayer::ETickOffset TickOffset);
-	bool RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGameViewer = false);
+	bool RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGameViewer = false);
 	bool m_Dummy;
 
 	const char *GetCurrentDemoFolder() const { return m_aCurrentDemoFolder; }

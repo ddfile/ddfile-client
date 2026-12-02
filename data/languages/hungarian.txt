@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Lejátszó
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Ezekhez a demókhoz %s-hozzáférés szükséges a DDFile-on.

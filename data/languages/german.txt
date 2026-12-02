@@ -2783,3 +2783,8 @@ Could not start video rendering.
 [DDFile]
 Viewer
 == Wiedergabe
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Diese Demos erfordern Zugriff auf %s bei DDFile.

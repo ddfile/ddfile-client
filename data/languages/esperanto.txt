@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Ludilo
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Por spekti ĉi tiujn demonstraĵojn necesas aliro al %s ĉe DDFile.

@@ -66,6 +66,14 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		int m_TeamRank = -1;
 	};
 
+	struct CArchiveSelection
+	{
+		std::array<CArchiveRun, 8> m_Runs;
+		int m_Count = 0;
+		int m_Index = -1;
+		int m_Source = 0;
+	};
+
 	struct CReplayEvent
 	{
 		int m_Tick;
@@ -81,33 +89,42 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	CFrame m_Current;
 	CFrame m_Previous;
 	std::shared_ptr<IHttpRequest> m_pArchiveRequest;
+	std::shared_ptr<IHttpRequest> m_pMenuCheckRequest;
+	std::optional<bool> m_MenuHasRecordings;
+	const char *m_pMenuProject = nullptr;
+	int64_t m_MenuCheckExpiry = 0;
+	bool m_CheckingDDFileForMenu = false;
 	class CUnpackDemoJob;
 	std::shared_ptr<CUnpackDemoJob> m_pUnpackJob;
-	std::array<CArchiveRun, 8> m_aArchiveRuns;
+	CArchiveSelection m_Archive;
+	std::optional<CArchiveSelection> m_ArchiveBehindPicker;
 	std::shared_ptr<IHttpRequest> m_pLoginRequest;
 	std::string m_LoginTicket;
 	char m_aLoginProof[SHA256_MAXSTRSIZE] = "";
 	char m_aLoginCode[9] = "";
 	std::chrono::steady_clock::time_point m_LoginDeadline;
 	std::chrono::steady_clock::time_point m_NextLoginPoll;
-	int m_ArchiveRunCount = 0;
-	int m_ArchiveRunIndex = -1;
 	int m_NextRunIndex = -1;
 	int m_NextSource = -1;
-	int m_Source = 0;
 	int m_SliceBegin = -1;
 	int m_SliceEnd = -1;
 	bool m_ArchiveOpen = false;
 	bool m_ArchivePickerOpen = false;
 	bool m_ControlsVisible = true;
 	bool m_DDNetHasNoReplay = false;
+	bool m_CheckPublicBeforeDDFile = false;
+	bool m_CheckingAvailability = false;
+	bool m_DDFileAvailable = false;
 	bool m_OfficialDownload = false;
 	bool m_AutoCamera = true;
 	int64_t m_OpeningSince = 0;
 	const char *m_pArchiveError = nullptr;
+	const char *m_pServerProject = "auto";
+	const char *m_pArchiveProject = nullptr;
+	char m_aArchiveError[192] = "";
 	char m_aTemporaryDemo[IO_MAX_PATH_LENGTH] = "";
+	char m_aPlayingDemo[IO_MAX_PATH_LENGTH] = "";
 	char m_aCompressedDemo[IO_MAX_PATH_LENGTH] = "";
-	char m_aTemporaryMap[IO_MAX_PATH_LENGTH] = "";
 	std::optional<vec2> m_ViewerPosition;
 	std::optional<vec2> m_EntryPosition;
 	std::chrono::steady_clock::time_point m_PositionDeadline;
@@ -136,8 +153,13 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 #endif
 
 	const char *PlayLocal(const char *pPath, int StorageType, bool UseVideo = false);
-	bool LoadReplayMap(CDemoPlayer &Player, const CMapInfo &MapInfo);
-	void ReleaseReplayMap();
+	std::unique_ptr<CReplayMap> LoadReplayMap(CDemoPlayer &Player, const CMapInfo &MapInfo);
+	void ReleaseReplayMap(std::unique_ptr<CReplayMap> &pMap);
+	void CancelArchiveRequest();
+	const char *ServerProject() const;
+	std::shared_ptr<IHttpRequest> ArchiveListRequest(int Source, const char *pProject, bool Availability);
+	void StartMenuCheck(bool DDFile);
+	void ResetMenuCheck();
 	void FetchArchive();
 	void SelectArchive(int Source);
 	void StartLogin();
@@ -146,12 +168,13 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void AddArchiveAuthorization(IHttpRequest &Request);
 	void RenderArchivePicker(CUIRect Screen);
 	void ReturnFromArchive();
+	void KeepReplayBehindPicker();
+	const CArchiveSelection &DisplayedArchive() const { return m_ArchiveBehindPicker ? *m_ArchiveBehindPicker : m_Archive; }
 	int OtherBoardRun() const;
 	int ReadArchiveResponse(const IHttpRequest &Request);
 	void StartDownload(int RunIndex, bool TryOfficial = true);
 	void UpdateArchive();
 	void FinishDownload(int Status, bool Ready);
-	void StopPlayback();
 	void ResetPlayback();
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
@@ -180,9 +203,12 @@ public:
 	bool PlaybackVisible() const { return m_pPlayer && !m_EntryPosition; }
 	bool Opening() const { return m_ArchiveOpen && !Active() && !m_pArchiveError; }
 	bool ShowOpeningIndicator() const;
+	bool ShowViewerButton();
 	bool HasArchive() const { return m_ArchiveOpen; }
 	bool ControlsVisible() const { return m_ControlsVisible; }
-	bool UsingDDFile() const { return m_Source == 1; }
+	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
+	bool ShowWaitingControls() const { return m_ArchivePickerOpen && m_DDNetHasNoReplay && m_DDFileAvailable && !m_pPlayer; }
+	bool UsingDDFile() const { return DisplayedArchive().m_Source == 1; }
 	bool CanSwitchArchive() const { return m_ArchiveOpen && (!UsingDDFile() || !m_DDNetHasNoReplay); }
 	void SwitchArchive();
 	const char *CurrentBoard() const;
@@ -194,7 +220,7 @@ public:
 	bool &AutoCamera() { return m_AutoCamera; }
 	int &SliceBegin() { return m_SliceBegin; }
 	int &SliceEnd() { return m_SliceEnd; }
-	bool CanExport() const { return m_pPlayer && (!m_ArchiveOpen || m_Source == 0); }
+	bool CanExport() const { return m_pPlayer && (!m_ArchiveOpen || !UsingDDFile()); }
 	bool ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void *pUser);
 #if defined(CONF_VIDEORECORDER)
 	bool RenderingVideo() const { return m_VideoReturn.has_value(); }
@@ -203,12 +229,16 @@ public:
 	void Close();
 	void ResetReplayEffects();
 	void OnInit() override;
-	void OnReset() override { Close(); }
-	void OnMapLoad() override { Close(); }
+	void OnReset() override
+	{
+		Close();
+		ResetMenuCheck();
+	}
+	void OnMapLoad() override { OnReset(); }
 	void OnShutdown() override
 	{
 		CancelLogin();
-		Close();
+		OnReset();
 	}
 	void OnUpdate() override;
 	void OnRender() override;

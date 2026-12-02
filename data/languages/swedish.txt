@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Uppspelning
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Dessa demon kräver åtkomst till projektet %s på DDFile.

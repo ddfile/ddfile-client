@@ -1626,7 +1626,7 @@ Waiting for local server to start…
 == 
 
 Cancel
-== 
+== Откажи
 
 Error checking player name
 == 
@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Репродукција
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== За ове снимке је потребан приступ пројекту %s на DDFile.

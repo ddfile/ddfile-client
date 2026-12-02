@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == 重播
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== 觀看這些錄影需要 DDFile 上的 %s 權限。

@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Прагляд
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Для гэтых дэма патрэбны доступ да %s на DDFile.

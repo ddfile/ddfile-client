@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Redare
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Aceste înregistrări necesită acces la proiectul %s pe DDFile.

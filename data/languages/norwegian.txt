@@ -1381,7 +1381,7 @@ Waiting for local server to start…
 == 
 
 Cancel
-== 
+== Avbryt
 
 Error checking player name
 == 
@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Avspilling
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Disse demoene krever tilgang til %s på DDFile.

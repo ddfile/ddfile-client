@@ -1435,7 +1435,7 @@ Waiting for local server to start…
 == 
 
 Cancel
-== 
+== キャンセル
 
 Error checking player name
 == 
@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == 再生
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== これらのデモを再生するには DDFile の %s へのアクセス権が必要です。

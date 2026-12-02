@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == 재생
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== 이 데모를 보려면 DDFile에서 %s 접근 권한이 필요합니다.

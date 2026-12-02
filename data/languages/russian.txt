@@ -2783,3 +2783,8 @@ Could not start video rendering.
 [DDFile]
 Viewer
 == Просмотр
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Для этих демо нужен доступ к %s на DDFile.

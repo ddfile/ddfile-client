@@ -939,7 +939,7 @@ Waiting for local server to start…
 == 
 
 Cancel
-== 
+== Жокко чыгаруу
 
 Error checking player name
 == 
@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Көрүү
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Бул демолорду көрүү үчүн DDFile'да %s долбооруна кирүү укугу керек.

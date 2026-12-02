@@ -2783,3 +2783,8 @@ Could not start video rendering.
 [DDFile]
 Viewer
 == 回放
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== 观看这些录像需要 DDFile 上的 %s 权限。

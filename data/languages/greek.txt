@@ -939,7 +939,7 @@ Waiting for local server to start…
 == 
 
 Cancel
-== 
+== Ακύρωση
 
 Error checking player name
 == 
@@ -2728,3 +2728,8 @@ No recorded camera data
 [DDFile]
 Viewer
 == Αναπαραγωγή
+
+# DDFile Viewer controls
+
+These demos require %s access on DDFile.
+== Αυτές οι επαναλήψεις απαιτούν πρόσβαση στο %s στο DDFile.

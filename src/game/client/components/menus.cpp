@@ -660,12 +660,12 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 			TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 			TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
 
-			if(Box.w >= 2 * (10.0f + 33.0f) + 10.0f)
+			auto &Viewer = GameClient()->m_DDFileViewer;
+			if(Box.w >= 2 * (10.0f + 33.0f) + 10.0f && Viewer.ShowViewerButton())
 			{
 				Box.VSplitRight(10.0f, &Box, nullptr);
 				Box.VSplitRight(33.0f, &Box, &Button);
 				static CButtonContainer s_ViewerButton;
-				auto &Viewer = GameClient()->m_DDFileViewer;
 				const ColorRGBA LoadingColor(0.93f, 0.53f, 0.18f, 0.28f);
 				if(DoButton_MenuTab(&s_ViewerButton, FontIcon::PLAY, 0, &Button, IGraphics::CORNER_T,
 					   &m_aAnimatorsSmallPage[SMALL_TAB_VIEWER], Viewer.ShowOpeningIndicator() ? &LoadingColor : nullptr) &&
@@ -1169,7 +1169,7 @@ void CMenus::Render()
 		}
 		else
 		{
-			RenderDemoPlayer(Screen, *DemoPlayer());
+			RenderDemoPlayer(Screen, DemoPlayer());
 		}
 		break;
 	}
