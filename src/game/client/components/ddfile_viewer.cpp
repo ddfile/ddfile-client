@@ -1874,17 +1874,34 @@ CDDFileViewer::CBoardRuns CDDFileViewer::BoardRuns(const CArchiveSelection &Arch
 	return Result;
 }
 
-const char *CDDFileViewer::CurrentBoard() const
+void CDDFileViewer::FormatCurrentBoard(char *pBuffer, int BufferSize, int Position, int Count) const
 {
 	const auto &Archive = DisplayedArchive();
 	if(Archive.m_Index < 0)
-		return "";
+	{
+		pBuffer[0] = '\0';
+		return;
+	}
+
 	const auto &Run = Archive.m_Runs[Archive.m_Index];
 	const auto Rank = BoardRuns(Archive, false);
 	const auto Team = BoardRuns(Archive, true);
-	if(Rank.m_Count == 1 && Team.m_Count == 1 && Rank.m_aIndices[0] == Team.m_aIndices[0])
-		return BoardName(Run.m_Rank, Run.m_TeamRank);
-	return Archive.m_TeamBoard ? BoardName(-1, Run.m_TeamRank) : BoardName(Run.m_Rank, -1);
+	const bool Shared = Rank.m_Count == 1 && Team.m_Count == 1 && Rank.m_aIndices[0] == Team.m_aIndices[0];
+	if(Shared && Run.m_Rank > 0 && Run.m_TeamRank > 0 && Run.m_Rank != Run.m_TeamRank)
+	{
+		str_format(pBuffer, BufferSize, "%s %d / %s %d", BoardName(Run.m_Rank, -1), Run.m_Rank,
+			BoardName(-1, Run.m_TeamRank), Run.m_TeamRank);
+		return;
+	}
+
+	const char *pBoard = BoardName(Shared || !Archive.m_TeamBoard ? Run.m_Rank : -1,
+		Shared || Archive.m_TeamBoard ? Run.m_TeamRank : -1);
+	const int Place = Archive.m_TeamBoard ? Run.m_TeamRank : Run.m_Rank;
+	// The series can skip ranks when the corresponding recording is unavailable.
+	if(Place > 0 && (Count == 1 || Place != Position))
+		str_format(pBuffer, BufferSize, "%s %d", pBoard, Place);
+	else
+		str_copy(pBuffer, pBoard, BufferSize);
 }
 
 int CDDFileViewer::ReplaySeries(int &Position) const
