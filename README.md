@@ -2,24 +2,24 @@
 
 DDFile Client is an experimental in-game Viewer build, currently based on TClient. It gives players a way to test the Viewer and helps prepare it for integration into DDNet-based clients.
 
-The Viewer opens recordings for your current map while you stay connected. When a recording uses the live map version, the Viewer looks for the point closest to your tee.
+The Viewer opens recordings for your current map while you stay connected. When the recording and the live map share the same gameplay layout, the Viewer looks for the point closest to your tee.
 
 ## Install the Windows preview
 
 1. Download `DDFile-Client-windows.zip` from [Releases](https://github.com/ddfile/ddfile-client/releases).
 2. Extract the whole archive and launch `DDNet.exe`.
-3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Press **Esc** again to return to the game.
+3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Select **×** in the player to return to the game. **Esc** toggles the playback controls.
 
 The bottom bar remembers your choice of **DDNet** or **DDFile**. DDNet shows public server replays. Use Rank and Teamrank to switch when distinct recordings are available. DDFile shows player demos from the shared archive. To watch them, sign in to DDFile in your browser, check the matching code, and approve playback. Your account needs the DDNet role. You'll sign in again when the playback authorization expires or you restart the client.
 
-Replays of an older map version start at the beginning on the map embedded in the recording. Mark a cut with the controls after the speed indicator. Public and local demo cuts can be exported to the `demos` folder.
+Replays use the map version stored in the recording. If the gameplay layout changed, playback starts from the beginning. Mark a cut with the controls after the speed indicator. Public and local demo cuts can be exported to the `demos` folder.
 
-Settings and cache use `%APPDATA%\DDFile-Client`. On first start, the client copies `settings_ddnet.cfg` (including keybinds) and `settings_tclient.cfg` from `%APPDATA%\DDNet` when it has no settings of its own. To import manually into an existing profile, close DDFile Client, back up its settings files, and copy the two files into `%APPDATA%\DDFile-Client`. That folder takes priority over files beside the executable.
+The client uses `%APPDATA%\DDNet`, or an existing `%APPDATA%\Teeworlds` folder when there is no DDNet folder. A custom `storage.cfg` can select a different location. Settings from the old `DDFile-Client` profile can fill in missing config files. Viewer preferences and temporary recordings are kept in the `ddfile-viewer` subfolder.
 
 ## Before public releases
 
 1. Verify Viewer sign-in and shared archive playback with a live DDNet account.
-2. Port and verify Viewer on official DDNet and BestClient. Use the shared `DDNet` settings folder and the existing `Teeworlds` folder as fallback when `DDNet` is absent. Keep Viewer-only state under `ddfile-viewer`, and verify that fresh installs create no separate `DDFile-Client` profile. Preserve files in existing preview profiles during migration.
+2. Port and verify Viewer on official DDNet and BestClient, including the shared DDNet and Teeworlds settings folders and Viewer playback across map revisions.
 3. Test Viewer sign-in, role checks, and complete protected demo downloads from several Russian networks. If Cloudflare prevents reliable access, verify a Viewer endpoint on independent infrastructure for the whole flow, including downloads with short-lived authorization. Check that recordings remain restricted to entitled accounts.
 4. Update the website and release the builds in DDNet, TClient, BestClient order.
 

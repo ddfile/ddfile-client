@@ -3,6 +3,7 @@
 #include <base/io.h>
 #include <base/fs.h>
 #include <base/log.h>
+#include <base/mem.h>
 #include <base/process.h>
 #include <base/secure.h>
 #include <base/time.h>
@@ -92,6 +93,29 @@ bool OfficialBlob(const json_value &Value)
 		std::all_of(Name.begin(), Name.end() - 8, [](char C) {
 			return (C >= '0' && C <= '9') || (C >= 'a' && C <= 'f') || C == '-';
 		});
+}
+
+bool SameGameplayLayout(const CCollision &Live, const CCollision &Replay)
+{
+	if(!Live.GameLayer() || !Replay.GameLayer() || Live.GetWidth() != Replay.GetWidth() || Live.GetHeight() != Replay.GetHeight())
+		return false;
+	const size_t Count = static_cast<size_t>(Live.GetWidth()) * Live.GetHeight();
+	const auto SameTiles = [Count](const CTile *pLive, const CTile *pReplay) {
+		if(!pLive || !pReplay)
+			return pLive == pReplay;
+		return std::equal(pLive, pLive + Count, pReplay, [](const CTile &A, const CTile &B) {
+			return A.m_Index == B.m_Index && A.m_Flags == B.m_Flags;
+		});
+	};
+	const auto SameLayer = [Count](const auto *pLive, const auto *pReplay) {
+		return pLive && pReplay ? mem_comp(pLive, pReplay, Count * sizeof(*pLive)) == 0 : pLive == pReplay;
+	};
+	return SameTiles(Live.GameLayer(), Replay.GameLayer()) &&
+		SameTiles(Live.FrontLayer(), Replay.FrontLayer()) &&
+		SameLayer(Live.TeleLayer(), Replay.TeleLayer()) &&
+		SameLayer(Live.SpeedupLayer(), Replay.SpeedupLayer()) &&
+		SameLayer(Live.SwitchLayer(), Replay.SwitchLayer()) &&
+		SameLayer(Live.TuneLayer(), Replay.TuneLayer());
 }
 }
 
@@ -358,7 +382,9 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType, bool Us
 			pPlayer->Stop();
 			return Localize("The map version from this demo is unavailable.");
 		}
-		m_EntryPosition.reset();
+		// An update to artwork does not invalidate positions in the gameplay layers.
+		if(m_EntryPosition && !SameGameplayLayout(*GameClient()->Collision(), pReplayMap->m_Collision))
+			m_EntryPosition.reset();
 	}
 
 	auto PreviousFrame = std::exchange(m_Previous, CFrame{});
@@ -431,7 +457,7 @@ std::unique_ptr<CDDFileViewer::CReplayMap> CDDFileViewer::LoadReplayMap(CDemoPla
 	pReplayMap->m_Layers.Init(pReplayMap->m_pMap.get(), false, true);
 	pReplayMap->m_Collision.Init(&pReplayMap->m_Layers);
 	pReplayMap->m_Images.OnInterfacesInit(GameClient());
-	pReplayMap->m_Images.LoadBackground(&pReplayMap->m_Layers, pReplayMap->m_pMap.get());
+	pReplayMap->m_Images.LoadBackground(&pReplayMap->m_Layers, pReplayMap->m_pMap.get(), true);
 	pReplayMap->m_Envelope = CEnvelopeState(pReplayMap->m_pMap.get(), false);
 	pReplayMap->m_Background.OnInit(Graphics(), TextRender(), RenderMap());
 	pReplayMap->m_Background.Load(RENDERTYPE_BACKGROUND, &pReplayMap->m_Layers, &pReplayMap->m_Images, &pReplayMap->m_Envelope, std::nullopt);
