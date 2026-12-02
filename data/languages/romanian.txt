@@ -2722,4 +2722,54 @@ Unmute emoticons
 == 
 
 Mute emoticons
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== Treci la DDNet
+
+Switch to DDFile
+== Treci la DDFile
+
+Switch between Rank and TeamRank
+== Comută între Rank și TeamRank
+
+Sign in
+== Autentificare
+
+Return
+== Înapoi
+
+Choose demo
+== Alege o înregistrare
+
+Sign in to DDFile to watch player demos.
+== Autentifică-te în DDFile pentru a vedea înregistrările jucătorilor.
+
+Confirm code %s in your browser
+== Confirmă codul %s în browser
+
+Could not start video rendering.
+== Nu s-a putut porni randarea videoclipului.
+
+No recorded camera data
+== Nu există date de cameră înregistrate
+
+[DDFile]
+Viewer
+== Redare
+
+These demos require %s access on DDFile.
+== Aceste înregistrări necesită acces la proiectul %s pe DDFile.
+
+# DDFile Client
+
+Based on DDNet
+== Bazat pe DDNet
+
+(On Latest)
+== (Cea mai recentă versiune)
+
+(Fetching Update Info)
+== (Se caută actualizări)

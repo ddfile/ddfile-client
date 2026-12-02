@@ -25,13 +25,28 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 {
 	GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
 
-	// render logo
+	constexpr float TitleSize = 33.0f;
+	constexpr float LogoWidth = 87.0f;
+	constexpr float LogoGap = 12.0f;
+	const float PrefixWidth = TextRender()->TextWidth(TitleSize, "DD");
+	const float TitleWidth = PrefixWidth + TextRender()->TextWidth(TitleSize, "File Client");
+	const float LogoX = (MainView.w - LogoWidth - LogoGap - TitleWidth) / 2.0f;
+	const float TextX = LogoX + LogoWidth + LogoGap;
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
 	Graphics()->QuadsBegin();
 	Graphics()->SetColor(1, 1, 1, 1);
-	IGraphics::CQuadItem QuadItem(MainView.w / 2 - 170, 60, 360, 103);
+	// The source icon includes transparent padding around the character.
+	Graphics()->QuadsSetSubset(0.15f, 0.18f, 0.83f, 0.81f);
+	IGraphics::CQuadItem QuadItem(LogoX, 71.0f, LogoWidth, LogoWidth * 0.63f / 0.68f);
 	Graphics()->QuadsDrawTL(&QuadItem, 1);
 	Graphics()->QuadsEnd();
+	TextRender()->TextColor(1.0f, 0.63f, 0.25f, 1.0f);
+	TextRender()->Text(TextX, 83.0f, TitleSize, "DD", -1.0f);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	TextRender()->Text(TextX + PrefixWidth, 83.0f, TitleSize, "File Client", -1.0f);
+	TextRender()->TextColor(0.89f, 0.90f, 0.93f, 1.0f);
+	TextRender()->Text(TextX, 120.0f, 13.0f, Localize("Based on DDNet"), -1.0f);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
 
 	const float Rounding = 10.0f;
 	const float VMargin = MainView.w / 2 - 190.0f;
@@ -157,6 +172,35 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		NewPage = g_Config.m_UiPage >= CMenus::PAGE_INTERNET && g_Config.m_UiPage <= CMenus::PAGE_FAVORITE_COMMUNITY_5 ? g_Config.m_UiPage : CMenus::PAGE_INTERNET;
 	}
 
+	CUIRect ReleaseVersion;
+	MainView.HSplitTop(15.0f, &ReleaseVersion, &MainView);
+	ReleaseVersion.VSplitRight(40.0f, &ReleaseVersion, nullptr);
+	char aTBuf[64];
+	str_format(aTBuf, sizeof(aTBuf), "v%s", CLIENT_RELEASE_VERSION);
+	Ui()->DoLabel(&ReleaseVersion, aTBuf, 14.0f, TEXTALIGN_MR);
+#if defined(CONF_FAMILY_WINDOWS)
+	using EUpdate = CDDFileUpdate::EState;
+	m_DDFileUpdate.Tick(*Http());
+	const EUpdate UpdateState = m_DDFileUpdate.State();
+	CUIRect UpdateStatus;
+	MainView.HSplitTop(15.0f, &UpdateStatus, &MainView);
+	UpdateStatus.VSplitRight(40.0f, &UpdateStatus, nullptr);
+	char aUpdateStatus[96] = "";
+	if(UpdateState == EUpdate::CURRENT)
+		str_copy(aUpdateStatus, Localize("(On Latest)"));
+	else if(UpdateState == EUpdate::CHECKING)
+		str_copy(aUpdateStatus, Localize("(Fetching Update Info)"));
+	if(aUpdateStatus[0])
+	{
+		TextRender()->TextColor(0.87f, 0.87f, 0.89f, 1.0f);
+		Ui()->DoLabel(&UpdateStatus, aUpdateStatus, 14.0f, TEXTALIGN_MR);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
+	if(Ui()->MouseHovered(&ReleaseVersion))
+		Ui()->SetHotItem(&m_DDFileUpdate);
+	Ui()->DoToolTip(&m_DDFileUpdate, &ReleaseVersion, m_DDFileUpdate.BuildInfo());
+#endif
+
 	// render version
 	CUIRect CurVersion, ConsoleButton;
 	MainView.HSplitBottom(45.0f, nullptr, &CurVersion);
@@ -179,81 +223,55 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	CUIRect VersionUpdate;
 	MainView.HSplitBottom(20.0f, nullptr, &VersionUpdate);
 	VersionUpdate.VMargin(VMargin, &VersionUpdate);
-#if defined(CONF_AUTOUPDATE)
+#if defined(CONF_FAMILY_WINDOWS)
 	CUIRect UpdateButton;
-	VersionUpdate.VSplitRight(100.0f, &VersionUpdate, &UpdateButton);
-	VersionUpdate.VSplitRight(10.0f, &VersionUpdate, nullptr);
-
-	char aBuf[128];
-	const IUpdater::EUpdaterState State = Updater()->GetCurrentState();
-	const bool NeedUpdate = str_comp(Client()->LatestVersion(), "0");
-
-	if(State == IUpdater::CLEAN && NeedUpdate)
+	VersionUpdate.VSplitRight(153.0f, &VersionUpdate, &UpdateButton);
+	static CButtonContainer s_DDFileUpdateButton;
+	auto UpdateAction = [&](const char *pLabel) {
+		return GameClient()->m_Menus.DoButton_Menu(&s_DDFileUpdateButton, pLabel, 0, &UpdateButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f));
+	};
+	char aNotice[192] = "";
+	if(UpdateState == EUpdate::AVAILABLE)
 	{
-		static CButtonContainer s_VersionUpdate;
-		if(GameClient()->m_Menus.DoButton_Menu(&s_VersionUpdate, Localize("Update now"), 0, &UpdateButton, BUTTONFLAG_LEFT, 0, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f)))
+		str_format(aNotice, sizeof(aNotice), Localize("Update %s available"), m_DDFileUpdate.Version().c_str());
+		if(UpdateAction(Localize("Update now")))
+			m_DDFileUpdate.Start(*Http());
+	}
+	else if(UpdateState == EUpdate::READY)
+	{
+		str_copy(aNotice, Localize("Update ready"));
+		if(!GameClient()->Editor()->HasUnsavedData() && Client()->State() == IClient::STATE_OFFLINE)
 		{
-			Updater()->InitiateUpdate();
+			if(UpdateAction(Localize("Restart")) && m_DDFileUpdate.PrepareRestart())
+				Client()->Restart();
 		}
+		else
+			Ui()->DoLabel(&UpdateButton, Localize("Restart when ready"), 11.0f, TEXTALIGN_MR);
 	}
-	else if(State == IUpdater::NEED_RESTART)
+	else if(UpdateState == EUpdate::DOWNLOADING)
 	{
-		static CButtonContainer s_VersionUpdate;
-		if(GameClient()->m_Menus.DoButton_Menu(&s_VersionUpdate, Localize("Restart"), 0, &UpdateButton, BUTTONFLAG_LEFT, 0, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f)))
-		{
-			Client()->Restart();
-		}
+		str_copy(aNotice, Localize("Downloading update…"));
+		Ui()->RenderProgressBar(UpdateButton, m_DDFileUpdate.Progress() / 100.0f);
 	}
-	else if(State >= IUpdater::GETTING_MANIFEST && State < IUpdater::NEED_RESTART)
+	else if(UpdateState == EUpdate::STAGING)
+		str_copy(aNotice, Localize("Preparing update…"));
+	else if(UpdateState == EUpdate::FAILED)
 	{
-		Ui()->RenderProgressBar(UpdateButton, Updater()->GetCurrentPercent() / 100.0f);
+		str_copy(aNotice, Localize("Update failed"));
+		if(UpdateAction(Localize("Check for updates")))
+			m_DDFileUpdate.Retry(*Http());
 	}
-
-	if(State == IUpdater::CLEAN && NeedUpdate)
+#if defined(DDFILE_UPDATE_FEED)
+	else if(UpdateState == EUpdate::UNAVAILABLE && UpdateAction(Localize("Check for updates")))
+		m_DDFileUpdate.Retry(*Http());
+#endif
+	if(aNotice[0])
 	{
-		str_format(aBuf, sizeof(aBuf), Localize("DDNet %s is out!"), Client()->LatestVersion());
-		TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
-	}
-	else if(State == IUpdater::CLEAN)
-	{
-		aBuf[0] = '\0';
-	}
-	else if(State >= IUpdater::GETTING_MANIFEST && State < IUpdater::NEED_RESTART)
-	{
-		char aCurrentFile[64];
-		Updater()->GetCurrentFile(aCurrentFile, sizeof(aCurrentFile));
-		str_format(aBuf, sizeof(aBuf), Localize("Downloading %s:"), aCurrentFile);
-	}
-	else if(State == IUpdater::FAIL)
-	{
-		str_copy(aBuf, Localize("Update failed! Check log…"));
-		TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
-	}
-	else if(State == IUpdater::NEED_RESTART)
-	{
-		str_copy(aBuf, Localize("DDNet Client updated!"));
-		TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
-	}
-	Ui()->DoLabel(&VersionUpdate, aBuf, 14.0f, TEXTALIGN_ML);
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
-#elif defined(CONF_INFORM_UPDATE)
-	if(str_comp(Client()->LatestVersion(), "0") != 0)
-	{
-		CUIRect DownloadButton;
-		VersionUpdate.VSplitRight(100.0f, &VersionUpdate, &DownloadButton);
-		VersionUpdate.VSplitRight(10.0f, &VersionUpdate, nullptr);
-
-		static CButtonContainer s_DownloadButton;
-		if(GameClient()->m_Menus.DoButton_Menu(&s_DownloadButton, Localize("Download"), 0, &DownloadButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f)))
-		{
-			Client()->ViewLink("https://ddnet.org/downloads/");
-		}
-
-		char aBuf[64];
-		str_format(aBuf, sizeof(aBuf), Localize("DDNet %s is out!"), Client()->LatestVersion());
-		SLabelProperties UpdateLabelProps;
-		UpdateLabelProps.SetColor(ColorRGBA(1.0f, 0.4f, 0.4f, 1.0f));
-		Ui()->DoLabel(&VersionUpdate, aBuf, 14.0f, TEXTALIGN_ML, UpdateLabelProps);
+		const auto OldColor = TextRender()->GetTextColor();
+		if(UpdateState == EUpdate::AVAILABLE || UpdateState == EUpdate::FAILED)
+			TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
+		Ui()->DoLabel(&VersionUpdate, aNotice, 14.0f, TEXTALIGN_ML);
+		TextRender()->TextColor(OldColor);
 	}
 #endif
 

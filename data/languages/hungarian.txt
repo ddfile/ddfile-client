@@ -2722,4 +2722,54 @@ Moved ingame
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== Váltás erre: DDNet
+
+Switch to DDFile
+== Váltás erre: DDFile
+
+Switch between Rank and TeamRank
+== Váltás a Rank és a TeamRank között
+
+Sign in
+== Bejelentkezés
+
+Return
+== Vissza
+
+Choose demo
+== Demó kiválasztása
+
+Sign in to DDFile to watch player demos.
+== Jelentkezz be a DDFile-ba a játékosok demóinak megtekintéséhez.
+
+Confirm code %s in your browser
+== Erősítsd meg a(z) %s kódot a böngésződben
+
+Could not start video rendering.
+== Nem sikerült elindítani a videó renderelését.
+
+No recorded camera data
+== Nincsenek rögzített kameraadatok
+
+[DDFile]
+Viewer
+== Lejátszó
+
+These demos require %s access on DDFile.
+== Ezekhez a demókhoz %s-hozzáférés szükséges a DDFile-on.
+
+# DDFile Client
+
+Based on DDNet
+== Alapja: DDNet
+
+(On Latest)
+== (Legfrissebb verzió)
+
+(Fetching Update Info)
+== (Frissítések keresése)

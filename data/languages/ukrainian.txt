@@ -2722,4 +2722,54 @@ not bound
 == 
 
 Show cursor
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== Перемкнутися на DDNet
+
+Switch to DDFile
+== Перемкнутися на DDFile
+
+Switch between Rank and TeamRank
+== Перемкнутися між Rank і TeamRank
+
+Sign in
+== Увійти
+
+Return
+== Назад
+
+Choose demo
+== Вибрати демо
+
+Sign in to DDFile to watch player demos.
+== Увійди до DDFile, щоб переглядати демо гравців.
+
+Confirm code %s in your browser
+== Підтвердь код %s у браузері
+
+Could not start video rendering.
+== Не вдалося почати створення відео.
+
+No recorded camera data
+== Немає записаних даних камери
+
+[DDFile]
+Viewer
+== Перегляд
+
+These demos require %s access on DDFile.
+== Для цих демо потрібен доступ до %s на DDFile.
+
+# DDFile Client
+
+Based on DDNet
+== На базі DDNet
+
+(On Latest)
+== (Остання версія)
+
+(Fetching Update Info)
+== (Перевірка оновлень)

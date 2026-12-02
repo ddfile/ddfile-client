@@ -2722,4 +2722,54 @@ Unmute emoticons
 == 
 
 Mute emoticons
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== Wisselen naar DDNet
+
+Switch to DDFile
+== Wisselen naar DDFile
+
+Switch between Rank and TeamRank
+== Wisselen tussen Rank en TeamRank
+
+Sign in
+== Aanmelden
+
+Return
+== Terug
+
+Choose demo
+== Demo kiezen
+
+Sign in to DDFile to watch player demos.
+== Meld je aan bij DDFile om demo's van spelers te bekijken.
+
+Confirm code %s in your browser
+== Bevestig code %s in je browser
+
+Could not start video rendering.
+== Het renderen van de video kon niet worden gestart.
+
+No recorded camera data
+== Geen opgenomen cameragegevens
+
+[DDFile]
+Viewer
+== Afspeler
+
+These demos require %s access on DDFile.
+== Voor deze demo's heb je toegang tot %s op DDFile nodig.
+
+# DDFile Client
+
+Based on DDNet
+== Gebaseerd op DDNet
+
+(On Latest)
+== (Nieuwste versie)
+
+(Fetching Update Info)
+== (Controleren op updates)

@@ -2722,4 +2722,54 @@ Moved ingame
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== Cambiar a DDNet
+
+Switch to DDFile
+== Cambiar a DDFile
+
+Switch between Rank and TeamRank
+== Alternar entre Rank e TeamRank
+
+Sign in
+== Iniciar sesión
+
+Return
+== Volver
+
+Choose demo
+== Escoller unha demo
+
+Sign in to DDFile to watch player demos.
+== Inicia sesión en DDFile para ver as demos dos xogadores.
+
+Confirm code %s in your browser
+== Confirma o código %s no navegador
+
+Could not start video rendering.
+== Non se puido iniciar a renderización do vídeo.
+
+No recorded camera data
+== Non hai datos de cámara gravados
+
+[DDFile]
+Viewer
+== Reprodución
+
+These demos require %s access on DDFile.
+== Estas demos requiren acceso a %s en DDFile.
+
+# DDFile Client
+
+Based on DDNet
+== Baseado en DDNet
+
+(On Latest)
+== (Última versión)
+
+(Fetching Update Info)
+== (Buscando actualizacións)

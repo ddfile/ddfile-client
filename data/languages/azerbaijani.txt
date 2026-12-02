@@ -2722,4 +2722,54 @@ Unmute emoticons
 == 
 
 Mute emoticons
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== DDNet mənbəyinə keç
+
+Switch to DDFile
+== DDFile mənbəyinə keç
+
+Switch between Rank and TeamRank
+== Rank və TeamRank arasında keçid et
+
+Sign in
+== Daxil ol
+
+Return
+== Geri
+
+Choose demo
+== Demo seç
+
+Sign in to DDFile to watch player demos.
+== Oyunçuların demolarına baxmaq üçün DDFile hesabına daxil ol.
+
+Confirm code %s in your browser
+== %s kodunu brauzerdə təsdiqlə
+
+Could not start video rendering.
+== Videonun hazırlanmasına başlamaq mümkün olmadı.
+
+No recorded camera data
+== Kamera məlumatı qeydə alınmayıb
+
+[DDFile]
+Viewer
+== Oynatma
+
+These demos require %s access on DDFile.
+== Bu demoları izləmək üçün DDFile-da %s layihəsinə giriş lazımdır.
+
+# DDFile Client
+
+Based on DDNet
+== Əsasında DDNet
+
+(On Latest)
+== (Ən son versiya)
+
+(Fetching Update Info)
+== (Yeniləmələr yoxlanılır)

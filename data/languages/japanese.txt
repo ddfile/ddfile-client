@@ -2722,4 +2722,54 @@ Moved ingame
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== DDNet に切り替え
+
+Switch to DDFile
+== DDFile に切り替え
+
+Switch between Rank and TeamRank
+== Rank と TeamRank を切り替え
+
+Sign in
+== ログイン
+
+Return
+== 戻る
+
+Choose demo
+== デモを選択
+
+Sign in to DDFile to watch player demos.
+== プレイヤーのデモを見るには DDFile にログインしてください。
+
+Confirm code %s in your browser
+== ブラウザーでコード %s を確認してください
+
+Could not start video rendering.
+== 動画の書き出しを開始できませんでした。
+
+No recorded camera data
+== カメラの記録データがありません
+
+[DDFile]
+Viewer
+== 再生
+
+These demos require %s access on DDFile.
+== これらのデモを再生するには DDFile の %s へのアクセス権が必要です。
+
+# DDFile Client
+
+Based on DDNet
+== ベース：DDNet
+
+(On Latest)
+== (最新版)
+
+(Fetching Update Info)
+== (更新を確認中)

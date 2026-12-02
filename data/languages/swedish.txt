@@ -2722,4 +2722,54 @@ Unmute emoticons
 == 
 
 Mute emoticons
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== Byt till DDNet
+
+Switch to DDFile
+== Byt till DDFile
+
+Switch between Rank and TeamRank
+== Växla mellan Rank och TeamRank
+
+Sign in
+== Logga in
+
+Return
+== Tillbaka
+
+Choose demo
+== Välj demo
+
+Sign in to DDFile to watch player demos.
+== Logga in på DDFile för att se spelarnas demon.
+
+Confirm code %s in your browser
+== Bekräfta koden %s i webbläsaren
+
+Could not start video rendering.
+== Det gick inte att starta videorenderingen.
+
+No recorded camera data
+== Inga inspelade kameradata
+
+[DDFile]
+Viewer
+== Uppspelning
+
+These demos require %s access on DDFile.
+== Dessa demon kräver åtkomst till projektet %s på DDFile.
+
+# DDFile Client
+
+Based on DDNet
+== Baserad på DDNet
+
+(On Latest)
+== (Senaste versionen)
+
+(Fetching Update Info)
+== (Söker efter uppdateringar)

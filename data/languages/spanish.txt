@@ -2723,3 +2723,53 @@ not bound
 
 Show cursor
 == Mostrar cursor
+
+# DDFile Viewer
+
+Switch to DDNet
+== Cambiar a DDNet
+
+Switch to DDFile
+== Cambiar a DDFile
+
+Switch between Rank and TeamRank
+== Alternar entre Rank y TeamRank
+
+Sign in
+== Iniciar sesión
+
+Return
+== Volver
+
+Choose demo
+== Elegir demo
+
+Sign in to DDFile to watch player demos.
+== Inicia sesión en DDFile para ver las demos de los jugadores.
+
+Confirm code %s in your browser
+== Confirma el código %s en el navegador
+
+Could not start video rendering.
+== No se pudo iniciar la renderización del vídeo.
+
+No recorded camera data
+== No hay datos de cámara grabados
+
+[DDFile]
+Viewer
+== Reproducción
+
+These demos require %s access on DDFile.
+== Estas demos requieren acceso al proyecto %s en DDFile.
+
+# DDFile Client
+
+Based on DDNet
+== Basado en DDNet
+
+(On Latest)
+== (Última versión)
+
+(Fetching Update Info)
+== (Buscando actualizaciones)

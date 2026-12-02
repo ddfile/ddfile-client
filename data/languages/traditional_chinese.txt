@@ -2722,4 +2722,54 @@ not bound
 == 
 
 Show cursor
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== 切換至 DDNet
+
+Switch to DDFile
+== 切換至 DDFile
+
+Switch between Rank and TeamRank
+== 在 Rank 與 TeamRank 之間切換
+
+Sign in
+== 登入
+
+Return
+== 返回
+
+Choose demo
+== 選擇錄影
+
+Sign in to DDFile to watch player demos.
+== 登入 DDFile 以觀看玩家錄影。
+
+Confirm code %s in your browser
+== 在瀏覽器中確認代碼 %s
+
+Could not start video rendering.
+== 無法開始算繪影片。
+
+No recorded camera data
+== 錄影中沒有自動鏡頭資料
+
+[DDFile]
+Viewer
+== 重播
+
+These demos require %s access on DDFile.
+== 觀看這些錄影需要 DDFile 上的 %s 權限。
+
+# DDFile Client
+
+Based on DDNet
+== 基於DDNet
+
+(On Latest)
+== (已是最新版本)
+
+(Fetching Update Info)
+== (正在檢查更新)

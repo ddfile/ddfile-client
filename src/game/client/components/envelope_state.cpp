@@ -40,7 +40,11 @@ void CEnvelopeState::EnvelopeEval(int TimeOffsetMillis, int EnvelopeIndex, Color
 	nanoseconds Time;
 
 	// offline rendering (like menu background) relies on local time
-	if(!m_OnlineOnly)
+	if(m_RecordedTime)
+	{
+		Time = *m_RecordedTime;
+	}
+	else if(!m_OnlineOnly)
 	{
 		Time = time_get_nanoseconds();
 	}

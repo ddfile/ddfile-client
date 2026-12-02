@@ -2722,4 +2722,54 @@ Active: Hook
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== Passa a DDNet
+
+Switch to DDFile
+== Passa a DDFile
+
+Switch between Rank and TeamRank
+== Passa tra Rank e TeamRank
+
+Sign in
+== Accedi
+
+Return
+== Indietro
+
+Choose demo
+== Scegli una demo
+
+Sign in to DDFile to watch player demos.
+== Accedi a DDFile per guardare le demo dei giocatori.
+
+Confirm code %s in your browser
+== Conferma il codice %s nel browser
+
+Could not start video rendering.
+== Impossibile avviare la creazione del video.
+
+No recorded camera data
+== La demo non contiene dati della telecamera
+
+[DDFile]
+Viewer
+== Riproduzione
+
+These demos require %s access on DDFile.
+== Queste demo richiedono l’accesso a %s su DDFile.
+
+# DDFile Client
+
+Based on DDNet
+== Basato su DDNet
+
+(On Latest)
+== (Ultima versione)
+
+(Fetching Update Info)
+== (Ricerca aggiornamenti)
