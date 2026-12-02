@@ -228,7 +228,7 @@ public:
 	bool UsingDDFile() const { return DisplayedArchive().m_Source == 1; }
 	bool CanSwitchArchive() const { return m_ArchiveOpen && (!UsingDDFile() || !m_DDNetHasNoReplay); }
 	void SwitchArchive();
-	const char *CurrentBoard() const;
+	void FormatCurrentBoard(char *pBuffer, int BufferSize, int Position, int Count) const;
 	bool CanSwitchBoard() const { return OtherBoardRun() >= 0; }
 	void SwitchBoard();
 	int ReplaySeries(int &Position) const;
