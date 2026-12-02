@@ -2,7 +2,7 @@
 
 DDFile Client is an experimental in-game Viewer available in builds based on DDNet, TClient and BestClient. It gives players a way to test the Viewer and helps prepare it for integration into DDNet-based clients.
 
-The Viewer opens recordings for your current map while you stay connected. When the recording and the live map share the same gameplay layout, the Viewer looks for the point closest to your tee.
+The Viewer opens recordings for your current map while you stay connected. When the recording and the live map share the same gameplay layout, the Viewer looks for the point closest to your tee or the player you are spectating.
 
 ## Install the Windows preview
 
@@ -10,9 +10,9 @@ The Viewer opens recordings for your current map while you stay connected. When 
 2. Extract each build into its own folder and launch `DDNet.exe`. Each build uses its own signed update channel.
 3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Select **×** in the player to return to the game. **Esc** toggles the playback controls.
 
-The bottom bar remembers your choice of **DDNet** or **DDFile**. DDNet shows public server replays. Click the demo name to cycle through the recordings in its category. The counter shows the current recording and the number available. Click Rank or TeamRank to switch categories. DDFile shows player demos from the shared archive. To watch them, sign in to DDFile in your browser, check the matching code, and approve playback. Your account needs the role for the server’s project. You'll sign in again when the playback authorization expires or you restart the client.
+The bottom bar remembers your choice of **DDNet** or **DDFile**. DDNet shows public server replays. Click the demo name to cycle through the recordings in its category. The counter shows the current recording and the number available. Click Rank or TeamRank to switch categories. DDFile shows player demos from the shared archive. To watch them, sign in to DDFile in your browser, check the matching code, and approve playback. Your account needs the role for the server’s project. On Windows, select **Remember on this PC** when you approve playback. Viewer renews access automatically on subsequent launches. To revoke remembered access, use [Manage Viewer access](https://ddfile.tw/viewer-connect?devices=1).
 
-Replays use the map version stored in the recording. If the gameplay layout changed, playback starts from the beginning. Mark a cut with the controls after the speed indicator. Public and local demo cuts can be exported to the `demos` folder.
+Replays use the map version stored in the recording. If the gameplay layout changed, playback starts from the beginning. Mark a cut with the controls after the speed indicator. Demo cuts can be exported to the `demos` folder.
 
 The client uses `%APPDATA%\DDNet`, or an existing `%APPDATA%\Teeworlds` folder when there is no DDNet folder. A custom `storage.cfg` can select a different location. Settings from the old `DDFile-Client` profile can fill in missing config files. Viewer preferences and temporary recordings are kept in the `ddfile-viewer` subfolder.
 
