@@ -832,11 +832,12 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 			Ui()->DoToolTip(&Id, &Rect, pTooltip);
 			return !BlockPlaybackInput && !DemoPopupOpen && !Ui()->IsPopupOpen() && Ui()->DoButtonLogic(&Id, 0, &Rect, PlaybackClick);
 		};
-		const char *pBoard = Viewer.CurrentBoard();
-		if(pBoard[0])
+		int Position;
+		const int Count = Viewer.ReplaySeries(Position);
+		char aBoard[128];
+		Viewer.FormatCurrentBoard(aBoard, sizeof(aBoard), Position, Count);
+		if(aBoard[0])
 		{
-			int Position;
-			const int Count = Viewer.ReplaySeries(Position);
 			CUIRect Board;
 			if(Count > 1 && Position)
 			{
@@ -847,10 +848,10 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 				NameBar.VSplitRight(5.0f, &NameBar, nullptr);
 				Ui()->DoLabel(&Counter, aCount, FontSize, TEXTALIGN_ML);
 			}
-			NameBar.VSplitRight(TextRender()->TextWidth(FontSize, pBoard) + 1.0f, &NameBar, &Board);
+			NameBar.VSplitRight(TextRender()->TextWidth(FontSize, aBoard) + 1.0f, &NameBar, &Board);
 			NameBar.VSplitRight(8.0f, &NameBar, nullptr);
 			static CButtonContainer s_BoardButton;
-			if(DrawLink(Board, pBoard, Viewer.CanSwitchBoard() ? Localize("Switch between Rank and TeamRank") : nullptr, s_BoardButton))
+			if(DrawLink(Board, aBoard, Viewer.CanSwitchBoard() ? Localize("Switch between Rank and TeamRank") : nullptr, s_BoardButton))
 				Viewer.SwitchBoard();
 		}
 		const char *pSource = Viewer.HasArchive() ? (Viewer.UsingDDFile() ? "DDFile" : "DDNet") : Localize("Viewer", "DDFile");
@@ -866,8 +867,6 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 		const char *pName = Viewer.ReplayName()[0] ? Viewer.ReplayName() : aDemoName;
 		CUIRect Name;
 		NameBar.VSplitLeft(std::min(NameBar.w, TextRender()->TextWidth(FontSize, pName)), &Name, nullptr);
-		int Position;
-		const int Count = Viewer.ReplaySeries(Position);
 		static CButtonContainer s_ReplayNameButton;
 		if(DrawLink(Name, pName, Position && Count > 1 ? Localize("Next demo") : nullptr, s_ReplayNameButton))
 			Viewer.SwitchRun();
