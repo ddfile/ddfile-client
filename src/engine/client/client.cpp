@@ -2823,7 +2823,7 @@ void CClient::PumpNetwork()
 	}
 }
 
-void CClient::OnDemoPlayerSnapshot(void *pData, int Size)
+void CClient::OnDemoPlayerSnapshot(void *pData, int Size, int Tick)
 {
 	// update ticks, they could have changed
 	const CDemoPlayer::CPlaybackInfo *pInfo = m_DemoPlayer.Info();

@@ -71,8 +71,8 @@ public:
 	{
 	public:
 		virtual ~IListener() = default;
-		virtual void OnDemoPlayerSnapshot(void *pData, int Size) = 0;
-		virtual void OnDemoPlayerRepeatedSnapshot(void *pData, int Size) { OnDemoPlayerSnapshot(pData, Size); }
+		virtual void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) = 0;
+		virtual void OnDemoPlayerRepeatedSnapshot(void *pData, int Size, int Tick) { OnDemoPlayerSnapshot(pData, Size, Tick); }
 		virtual void OnDemoPlayerMessage(void *pData, int Size) = 0;
 	};
 

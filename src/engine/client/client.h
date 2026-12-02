@@ -415,7 +415,7 @@ public:
 
 	void PumpNetwork();
 
-	void OnDemoPlayerSnapshot(void *pData, int Size) override;
+	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override;
 	void OnDemoPlayerMessage(void *pData, int Size) override;
 
 	void Update();

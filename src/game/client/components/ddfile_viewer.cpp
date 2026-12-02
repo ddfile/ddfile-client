@@ -173,6 +173,7 @@ struct CDDFileViewer::CReplayMap
 	char m_aPath[IO_MAX_PATH_LENGTH];
 	std::unique_ptr<IMap> m_pMap = CreateMap();
 	CLayers m_Layers;
+	CCollision m_Collision;
 	CMapImages m_Images;
 	CEnvelopeState m_Envelope;
 	CMapRenderer m_Background;
@@ -362,13 +363,15 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType, bool Us
 
 	auto PreviousFrame = std::exchange(m_Previous, CFrame{});
 	auto CurrentFrame = std::exchange(m_Current, CFrame{});
+	auto pPreviousReplayMap = std::exchange(m_pReplayMap, std::move(pReplayMap));
 	pPlayer->SetListener(this);
 	pPlayer->Play();
 	if(!pPlayer->IsPlaying())
 	{
 		m_Previous = std::move(PreviousFrame);
 		m_Current = std::move(CurrentFrame);
-		ReleaseReplayMap(pReplayMap);
+		ReleaseReplayMap(m_pReplayMap);
+		m_pReplayMap = std::move(pPreviousReplayMap);
 		return Localize("The demo contains no playable frames.");
 	}
 	if(m_pPlayer)
@@ -376,8 +379,7 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType, bool Us
 	m_pPlayer = std::move(pPlayer);
 	m_ReplayStorageType = StorageType;
 	m_SliceBegin = m_SliceEnd = -1;
-	ReleaseReplayMap(m_pReplayMap);
-	m_pReplayMap = std::move(pReplayMap);
+	ReleaseReplayMap(pPreviousReplayMap);
 	m_ArchiveBehindPicker.reset();
 	if(!m_pReplayParticles)
 	{
@@ -427,6 +429,7 @@ std::unique_ptr<CDDFileViewer::CReplayMap> CDDFileViewer::LoadReplayMap(CDemoPla
 		return nullptr;
 	}
 	pReplayMap->m_Layers.Init(pReplayMap->m_pMap.get(), false, true);
+	pReplayMap->m_Collision.Init(&pReplayMap->m_Layers);
 	pReplayMap->m_Images.OnInterfacesInit(GameClient());
 	pReplayMap->m_Images.LoadBackground(&pReplayMap->m_Layers, pReplayMap->m_pMap.get());
 	pReplayMap->m_Envelope = CEnvelopeState(pReplayMap->m_pMap.get(), false);
@@ -1102,17 +1105,17 @@ bool CDDFileViewer::OnCursorMove(float x, float y, IInput::ECursorType CursorTyp
 	return true;
 }
 
-void CDDFileViewer::OnDemoPlayerSnapshot(void *pData, int Size)
+void CDDFileViewer::OnDemoPlayerSnapshot(void *pData, int Size, int Tick)
 {
-	ReadSnapshot(pData, Size, m_CollectReplayEvents);
+	ReadSnapshot(pData, Size, Tick, m_CollectReplayEvents);
 }
 
-void CDDFileViewer::OnDemoPlayerRepeatedSnapshot(void *pData, int Size)
+void CDDFileViewer::OnDemoPlayerRepeatedSnapshot(void *pData, int Size, int Tick)
 {
-	ReadSnapshot(pData, Size, false);
+	ReadSnapshot(pData, Size, Tick, false);
 }
 
-void CDDFileViewer::ReadSnapshot(void *pData, int Size, bool CollectEvents)
+void CDDFileViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEvents)
 {
 	const auto *pSnapshot = static_cast<const CSnapshot *>(pData);
 	if(!pSnapshot->IsValid(Size))
@@ -1127,6 +1130,7 @@ void CDDFileViewer::ReadSnapshot(void *pData, int Size, bool CollectEvents)
 	m_Current.m_vLasers.clear();
 	m_Current.m_LocalId = -1;
 	m_Current.m_RoundStartTick.reset();
+	CCollision *pCollision = m_pReplayMap ? &m_pReplayMap->m_Collision : GameClient()->Collision();
 	CUnpacker Unpacker;
 	for(int i = 0; i < pSnapshot->NumItems(); ++i)
 	{
@@ -1149,10 +1153,13 @@ void CDDFileViewer::ReadSnapshot(void *pData, int Size, bool CollectEvents)
 			{
 			case NETOBJTYPE_CHARACTER:
 			{
-				const auto &Character = *static_cast<const CNetObj_Character *>(pObject);
-				if(in_range(Character.m_X, -MAX_SCENE_COORDINATE, MAX_SCENE_COORDINATE) &&
-					in_range(Character.m_Y, -MAX_SCENE_COORDINATE, MAX_SCENE_COORDINATE))
-					m_Current.m_aCharacters[Id] = Character;
+				auto Character = *static_cast<const CNetObj_Character *>(pObject);
+				if(!in_range(Character.m_X, -MAX_SCENE_COORDINATE, MAX_SCENE_COORDINATE) ||
+					!in_range(Character.m_Y, -MAX_SCENE_COORDINATE, MAX_SCENE_COORDINATE))
+					break;
+				if(!m_EntryPosition)
+					CCharacterCore::EvolveSnapshot(Character, Tick, pCollision);
+				m_Current.m_aCharacters[Id] = Character;
 				break;
 			}
 			case NETOBJTYPE_PLAYERINFO:

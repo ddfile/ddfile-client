@@ -182,10 +182,10 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void FindStartPosition();
 	void RenderDemoScene();
 	void RenderPlaybackUi();
-	void OnDemoPlayerSnapshot(void *pData, int Size) override;
-	void OnDemoPlayerRepeatedSnapshot(void *pData, int Size) override;
+	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override;
+	void OnDemoPlayerRepeatedSnapshot(void *pData, int Size, int Tick) override;
 	void OnDemoPlayerMessage(void *pData, int Size) override;
-	void ReadSnapshot(void *pData, int Size, bool CollectEvents);
+	void ReadSnapshot(void *pData, int Size, int Tick, bool CollectEvents);
 	void QueueReplayEvent(int Type, vec2 Pos, int Value = -1);
 	void CaptureReplayEvent(int Type, const void *pObject);
 	void RenderReplayEvents(vec2 Center, double Tick);

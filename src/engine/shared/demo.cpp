@@ -767,7 +767,7 @@ void CDemoPlayer::DoTick()
 			else
 			{
 				if(m_pListener)
-					m_pListener->OnDemoPlayerSnapshot(m_Snapshot.AsSnapshot(), DataSize);
+					m_pListener->OnDemoPlayerSnapshot(m_Snapshot.AsSnapshot(), DataSize, m_Info.m_Info.m_CurrentTick);
 
 				m_LastSnapshotDataSize = DataSize;
 				mem_copy(&m_LastSnapshotData, &m_Snapshot, DataSize);
@@ -794,7 +794,7 @@ void CDemoPlayer::DoTick()
 				m_LastSnapshotDataSize = DataSize;
 				mem_copy(&m_LastSnapshotData, m_aChunkData, DataSize);
 				if(m_pListener)
-					m_pListener->OnDemoPlayerSnapshot(m_aChunkData, DataSize);
+					m_pListener->OnDemoPlayerSnapshot(m_aChunkData, DataSize, m_Info.m_Info.m_CurrentTick);
 			}
 		}
 		else
@@ -803,7 +803,7 @@ void CDemoPlayer::DoTick()
 			if(!GotSnapshot && m_pListener && m_LastSnapshotDataSize != -1)
 			{
 				GotSnapshot = true;
-				m_pListener->OnDemoPlayerRepeatedSnapshot(&m_LastSnapshotData, m_LastSnapshotDataSize);
+				m_pListener->OnDemoPlayerRepeatedSnapshot(&m_LastSnapshotData, m_LastSnapshotDataSize, m_Info.m_Info.m_CurrentTick);
 			}
 
 			// check the remaining types
@@ -1426,7 +1426,7 @@ public:
 	int m_StartTick;
 	int m_EndTick;
 
-	void OnDemoPlayerSnapshot(void *pData, int Size) override
+	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override
 	{
 		const CDemoPlayer::CPlaybackInfo *pInfo = m_pDemoPlayer->Info();
 
