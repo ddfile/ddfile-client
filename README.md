@@ -2,7 +2,7 @@
 
 DDFile Client is an experimental in-game Viewer available in builds based on DDNet, TClient and BestClient. It gives players a way to test the Viewer and helps prepare it for integration into DDNet-based clients.
 
-The Viewer opens recordings for your current map while you stay connected. When the recording and the live map share the same gameplay layout, the Viewer looks for the point closest to your tee or the player you are spectating.
+The Viewer opens recordings for your current map while you stay connected. It looks for the section near your tee or the player you are spectating. When you change recordings, it looks near the tee in the replay and keeps your pause state and playback speed.
 
 ## Install the Windows preview
 
@@ -12,7 +12,7 @@ The Viewer opens recordings for your current map while you stay connected. When 
 
 The bottom bar remembers your choice of **DDNet** or **DDFile**. DDNet shows public server replays. Click the demo name to cycle through the recordings in its category. The counter shows the current recording and the number available. Click Rank or TeamRank to switch categories. DDFile shows player demos from the shared archive. To watch them, sign in to DDFile in your browser, check the matching code, and approve playback. Your account needs the role for the server’s project. On Windows, select **Remember on this PC** when you approve playback. Viewer renews access automatically on subsequent launches. To revoke remembered access, use [Manage Viewer access](https://ddfile.tw/viewer-connect?devices=1).
 
-Replays use the map version stored in the recording. If the gameplay layout changed, playback starts from the beginning. Mark a cut with the controls after the speed indicator. Demo cuts can be exported to the `demos` folder.
+If your account has no Viewer access, a public DDNet recording opens when available. Replays use the map version stored in the recording. When the section around your position has changed or no nearby frame can be found, playback starts from the beginning. Mark a cut with the controls after the speed indicator. Demo cuts can be exported to the `demos` folder.
 
 The client uses `%APPDATA%\DDNet`, or an existing `%APPDATA%\Teeworlds` folder when there is no DDNet folder. A custom `storage.cfg` can select a different location. Settings from the old `DDFile-Client` profile can fill in missing config files. Viewer preferences and temporary recordings are kept in the `ddfile-viewer` subfolder.
 
