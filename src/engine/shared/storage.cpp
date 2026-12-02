@@ -10,10 +10,17 @@
 #include <base/str.h>
 
 #include <engine/client/updater.h>
+#include <engine/config.h>
 #include <engine/shared/linereader.h>
 #include <engine/storage.h>
 
+#include <game/version.h>
+
+#include <filesystem>
+#include <string>
+#include <string_view>
 #include <unordered_set>
+#include <vector>
 
 #ifdef CONF_PLATFORM_HAIKU
 #include <cstdlib>
@@ -82,6 +89,7 @@ public:
 				"assets/particles",
 				"audio",
 				"communityicons",
+				"ddfile-viewer",
 				"downloadedmaps",
 				"downloadedskins",
 				"mapres",
@@ -100,6 +108,8 @@ public:
 
 			for(const char *pDir : CLIENT_DIRS)
 				Success &= CreateFolder(pDir, TYPE_SAVE);
+			if(Success)
+				ImportPreviewSettings();
 		}
 
 		static constexpr const char *COMMON_DIRS[] = {
@@ -252,6 +262,97 @@ public:
 		}
 	}
 
+	void WriteImportedSettings(const char *pName, const char *pContents, size_t Length)
+	{
+		char aTemporary[IO_MAX_PATH_LENGTH];
+		FormatTmpPath(aTemporary, sizeof(aTemporary), pName);
+		IOHANDLE Output = OpenFile(aTemporary, IOFLAG_WRITE, TYPE_SAVE);
+		if(!Output)
+			return;
+		const bool Written = io_write(Output, pContents, Length) == Length;
+		const bool Closed = io_close(Output) == 0;
+		if(Written && Closed)
+		{
+			char aSource[IO_MAX_PATH_LENGTH];
+			char aDestination[IO_MAX_PATH_LENGTH];
+			GetCompletePath(TYPE_SAVE, aTemporary, aSource, sizeof(aSource));
+			GetCompletePath(TYPE_SAVE, pName, aDestination, sizeof(aDestination));
+			// Publish the complete file atomically without replacing files created by another client.
+			const auto Utf8Path = [](const char *pPath) {
+				return std::filesystem::path(std::u8string(pPath, pPath + str_length(pPath)));
+			};
+			std::error_code Error;
+			std::filesystem::create_hard_link(Utf8Path(aSource), Utf8Path(aDestination), Error);
+			if(Error && Error != std::errc::file_exists)
+				log_warn("storage", "could not import preview settings into '%s'", pName);
+		}
+		RemoveFile(aTemporary, TYPE_SAVE);
+	}
+
+	void ImportPreviewSettings()
+	{
+		if(!m_aUserdir[0] || str_comp(m_aaStoragePaths[TYPE_SAVE], m_aUserdir) != 0)
+			return;
+		char aSource[IO_MAX_PATH_LENGTH];
+		if(fs_storage_path(CLIENT_LEGACY_STORAGE_NAME, aSource, sizeof(aSource)) != 0 || !fs_is_dir(aSource))
+			return;
+		const char *pViewerSettings = s_aConfigDomains[ConfigDomain::DDFILEVIEWER].m_aConfigPath;
+		const bool ImportViewerSettings = !FileExists(pViewerSettings, TYPE_ALL);
+		for(ConfigDomain Domain = ConfigDomain::START; Domain < ConfigDomain::NUM; ++Domain)
+		{
+			if(Domain == ConfigDomain::DDFILEVIEWER)
+				continue;
+			const char *pName = s_aConfigDomains[Domain].m_aConfigPath;
+			const bool ImportFile = !FileExists(pName, TYPE_ALL);
+			if(!ImportFile && !(Domain == ConfigDomain::DDNET && ImportViewerSettings))
+				continue;
+
+			char aPath[IO_MAX_PATH_LENGTH];
+			str_format(aPath, sizeof(aPath), "%s/%s", aSource, pName);
+			IOHANDLE Input = io_open(aPath, IOFLAG_READ);
+			if(!Input)
+				continue;
+			const int64_t Length = io_length(Input);
+			if(Length <= 0 || Length > 512 * 1024)
+			{
+				io_close(Input);
+				continue;
+			}
+			std::vector<char> vContents(Length);
+			const bool Read = io_read(Input, vContents.data(), vContents.size()) == vContents.size();
+			io_close(Input);
+			if(!Read)
+				continue;
+			if(ImportFile)
+				WriteImportedSettings(pName, vContents.data(), vContents.size());
+			if(Domain == ConfigDomain::DDNET && ImportViewerSettings)
+			{
+				// Import just the two settings written by earlier Viewer builds.
+				const std::string_view Config(vContents.data(), vContents.size());
+				constexpr std::string_view SOURCE = "cl_ddfile_viewer_source 1";
+				constexpr std::string_view BOARD = "cl_ddfile_viewer_teamrank 1";
+				std::string Viewer;
+				for(size_t Offset = 0; Offset < Config.size();)
+				{
+					const size_t End = Config.find('\n', Offset);
+					auto Line = Config.substr(Offset, End == std::string_view::npos ? End : End - Offset);
+					if(Line.ends_with('\r'))
+						Line.remove_suffix(1);
+					if(Line == SOURCE || Line == BOARD)
+					{
+						Viewer.append(Line);
+						Viewer.push_back('\n');
+					}
+					if(End == std::string_view::npos)
+						break;
+					Offset = End + 1;
+				}
+				if(!Viewer.empty())
+					WriteImportedSettings(pViewerSettings, Viewer.data(), Viewer.size());
+			}
+		}
+	}
+
 	void FindUserDirectory()
 	{
 #if defined(CONF_PLATFORM_ANDROID)
@@ -260,7 +361,7 @@ public:
 		// on Android. The user data is stored within a folder "user" in the external storage.
 		str_copy(m_aUserdir, "user");
 #else
-		char aFallbackUserdir[IO_MAX_PATH_LENGTH];
+		char aFallbackUserdir[IO_MAX_PATH_LENGTH] = "";
 		if(fs_storage_path("DDNet", m_aUserdir, sizeof(m_aUserdir)))
 		{
 			log_error("storage", "could not determine user directory");

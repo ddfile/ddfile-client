@@ -2707,4 +2707,54 @@ Spree
 == 
 
 Best
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== Ŝanĝi al DDNet
+
+Switch to DDFile
+== Ŝanĝi al DDFile
+
+Switch between Rank and TeamRank
+== Ŝanĝi inter Rank kaj TeamRank
+
+Sign in
+== Ensaluti
+
+Return
+== Reiri
+
+Choose demo
+== Elekti demonstraĵon
+
+Sign in to DDFile to watch player demos.
+== Ensalutu en DDFile por spekti demonstraĵojn de ludantoj.
+
+Confirm code %s in your browser
+== Konfirmu la kodon %s en via retumilo
+
+Could not start video rendering.
+== Ne eblis komenci la videokreadon.
+
+No recorded camera data
+== Neniuj registritaj kameraaj datumoj
+
+[DDFile]
+Viewer
+== Ludilo
+
+These demos require %s access on DDFile.
+== Por spekti ĉi tiujn demonstraĵojn necesas aliro al %s ĉe DDFile.
+
+# DDFile Client
+
+Based on BestClient
+== Bazita sur BestClient
+
+(On Latest)
+== (Plej nova versio)
+
+(Fetching Update Info)
+== (Kontrolante ĝisdatigojn)

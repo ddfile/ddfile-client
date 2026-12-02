@@ -2708,3 +2708,107 @@ Join
 
 Press '%s' to show cursor.
 == Drücke '%s' um die Maus zu zeigen.
+
+# DDFile Viewer
+
+Could not open the browser.
+== Der Browser konnte nicht geöffnet werden.
+
+Sign-in timed out. Try again.
+== Anmeldung abgelaufen. Versuche es erneut.
+
+The DDFile archive is temporarily unavailable.
+== Das DDFile-Archiv ist vorübergehend nicht verfügbar.
+
+DDFile has no player demos for this map.
+== DDFile hat keine Spielerdemos für diese Map.
+
+Sign in to DDFile to watch player demos.
+== Melde dich bei DDFile an, um Spielerdemos anzusehen.
+
+This demo requires DDNet access on DDFile.
+== Für dieses Demo brauchst du DDNet-Zugriff auf DDFile.
+
+This demo is no longer available.
+== Dieses Demo ist nicht mehr verfügbar.
+
+Confirm code %s in your browser
+== Bestätige den Code %s im Browser
+
+Finding DDFile demos…
+== Suche DDFile-Demos …
+
+Sign in with DDFile
+== Bei DDFile anmelden
+
+Refresh demos
+== Demos aktualisieren
+
+DDFile player demos
+== DDFile-Spielerdemos
+
+Player demos
+== Spielerdemos
+
+Export is available for public and local demos.
+== Ausschnitte aus öffentlichen und lokalen Demos lassen sich exportieren.
+
+Could not save the demo.
+== Das Demo konnte nicht gespeichert werden.
+
+Downloading update…
+== Update wird heruntergeladen …
+
+Update ready
+== Update bereit
+
+Refresh project access in your DDFile account, then sign in again.
+== Aktualisiere den Projektzugriff in deinem DDFile-Konto und melde dich erneut an.
+
+Recordings
+== Aufnahmen
+
+No recorded camera data
+== Keine Kameradaten in der Aufnahme
+
+Retry
+== Erneut versuchen
+
+Choose demo
+== Aufnahme auswählen
+
+Switch to DDNet
+== Zu DDNet wechseln
+
+Switch to DDFile
+== Zu DDFile wechseln
+
+Switch between Rank and TeamRank
+== Zwischen Rank und TeamRank wechseln
+
+Sign in
+== Anmelden
+
+Return
+== Zurück
+
+Could not start video rendering.
+== Das Rendern des Videos konnte nicht gestartet werden.
+
+[DDFile]
+Viewer
+== Wiedergabe
+
+These demos require %s access on DDFile.
+== Diese Demos erfordern Zugriff auf %s bei DDFile.
+
+# DDFile Client
+
+Based on BestClient
+== Basiert auf BestClient
+
+(On Latest)
+== (Neueste Version)
+
+(Fetching Update Info)
+== (Suche nach Updates)

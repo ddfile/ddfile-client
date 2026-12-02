@@ -2707,4 +2707,54 @@ Unmute emoticons
 == 
 
 Mute emoticons
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== Prepnúť na DDNet
+
+Switch to DDFile
+== Prepnúť na DDFile
+
+Switch between Rank and TeamRank
+== Prepnúť medzi Rank a TeamRank
+
+Sign in
+== Prihlásiť sa
+
+Return
+== Späť
+
+Choose demo
+== Vybrať demo
+
+Sign in to DDFile to watch player demos.
+== Prihláste sa do DDFile, aby ste mohli pozerať demá hráčov.
+
+Confirm code %s in your browser
+== Potvrďte kód %s v prehliadači
+
+Could not start video rendering.
+== Nepodarilo sa spustiť vykresľovanie videa.
+
+No recorded camera data
+== Nie sú zaznamenané údaje kamery
+
+[DDFile]
+Viewer
+== Prehrávač
+
+These demos require %s access on DDFile.
+== Tieto demá vyžadujú prístup k projektu %s na DDFile.
+
+# DDFile Client
+
+Based on BestClient
+== Založené na BestClient
+
+(On Latest)
+== (Najnovšia verzia)
+
+(Fetching Update Info)
+== (Kontrola aktualizácií)

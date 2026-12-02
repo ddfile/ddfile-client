@@ -22,6 +22,7 @@
 #include <generated/data_types.h>
 
 #include <game/localization.h>
+#include <game/version.h>
 
 #if defined(CONF_VIDEORECORDER)
 #include <engine/shared/video.h>
@@ -383,6 +384,11 @@ void CGraphics_Threaded::LoadTextureAddWarning(size_t Width, size_t Height, int 
 	{
 		if(Width == 0 || (Width % 16) != 0 || Height == 0 || (Height % 16) != 0)
 		{
+			if((Flags & IGraphics::TEXLOAD_LOG_TILE_RESIZE) && Width > 0 && Height > 0)
+			{
+				log_warn("gfx", "Resizing map tile texture '%s' (%zux%zu) for its 16x16 grid.", pTexName ? pTexName : "(no name)", Width, Height);
+				return;
+			}
 			SWarning NewWarning;
 			char aText[128];
 			str_format(aText, sizeof(aText), "\"%s\"", pTexName ? pTexName : "(no name)");
@@ -2235,7 +2241,7 @@ int CGraphics_Threaded::IssueInit()
 		Flags |= IGraphicsBackend::INITFLAG_VSYNC;
 	}
 
-	const int Result = m_pBackend->Init("BestClient", &g_Config.m_GfxScreen, &g_Config.m_GfxScreenWidth, &g_Config.m_GfxScreenHeight, &g_Config.m_GfxScreenRefreshRate, &g_Config.m_GfxFsaaSamples, Flags, &m_DesktopSize.x, &m_DesktopSize.y, &m_ScreenWidth, &m_ScreenHeight, m_pStorage); // bestclient
+	const int Result = m_pBackend->Init(CLIENT_WINDOW_TITLE, &g_Config.m_GfxScreen, &g_Config.m_GfxScreenWidth, &g_Config.m_GfxScreenHeight, &g_Config.m_GfxScreenRefreshRate, &g_Config.m_GfxFsaaSamples, Flags, &m_DesktopSize.x, &m_DesktopSize.y, &m_ScreenWidth, &m_ScreenHeight, m_pStorage);
 	m_DrawableWidth = m_ScreenWidth;
 	m_DrawableHeight = m_ScreenHeight;
 	AddBackEndWarningIfExists();

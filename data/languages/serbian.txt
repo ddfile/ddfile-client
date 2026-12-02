@@ -2707,4 +2707,54 @@ Active: Hook
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== Prebaci na DDNet
+
+Switch to DDFile
+== Prebaci na DDFile
+
+Switch between Rank and TeamRank
+== Prebaci između Rank i TeamRank
+
+Sign in
+== Prijavi se
+
+Return
+== Nazad
+
+Choose demo
+== Izaberi snimak
+
+Sign in to DDFile to watch player demos.
+== Prijavi se na DDFile da gledaš snimke igrača.
+
+Confirm code %s in your browser
+== Potvrdi kôd %s u pregledaču
+
+Could not start video rendering.
+== Nije moguće započeti izradu videa.
+
+No recorded camera data
+== Nema snimljenih podataka kamere
+
+[DDFile]
+Viewer
+== Reprodukcija
+
+These demos require %s access on DDFile.
+== Za ove snimke je potreban pristup projektu %s na DDFile.
+
+# DDFile Client
+
+Based on BestClient
+== Zasnovano na BestClient
+
+(On Latest)
+== (Najnovija verzija)
+
+(Fetching Update Info)
+== (Provera ažuriranja)

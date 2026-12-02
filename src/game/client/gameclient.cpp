@@ -239,6 +239,7 @@ void CGameClient::OnConsoleInit()
 					      &m_Motd,
 					      &m_AdminPanel, // bestclient
 					      &m_AspectRatio, // bestclient
+					      &m_DDFileViewer,
 					      &m_Menus,
 					      &m_Tooltips,
 					      &m_Scripting, // TClient
@@ -248,7 +249,8 @@ void CGameClient::OnConsoleInit()
 					      &m_HudEditor}); // bestclient
 
 	// build the input stack
-	m_vpInput.insert(m_vpInput.end(), {&m_KeyBinder, // this will take over all input when we want to bind a key
+	m_vpInput.insert(m_vpInput.end(), {&m_DDFileViewer,
+						  &m_KeyBinder, // this will take over all input when we want to bind a key
 						  &m_HudEditor, // bestclient
 						  &m_Binds.m_SpecialBinds,
 						  &m_GameConsole,
@@ -514,6 +516,48 @@ void CGameClient::OnInit()
 			LoadHudSkin(g_Config.m_ClAssetHud);
 		else if(i == IMAGE_EXTRAS)
 			LoadExtrasSkin(g_Config.m_ClAssetExtras);
+		else if(i == IMAGE_BANNER)
+		{
+			auto &Banner = g_pData->m_aImages[i];
+			CImageInfo Image;
+			if(Graphics()->LoadPng(Image, Banner.m_pFilename, IStorage::TYPE_ALL))
+			{
+				// Filter the full-resolution logo with alpha coverage before the GPU
+				// builds mipmaps. Transparent pixels must not tint the rounded edges.
+				if(Image.m_Format == CImageInfo::FORMAT_RGBA && Image.m_Width == 1024 && Image.m_Height == 1024)
+				{
+					constexpr size_t Factor = 4;
+					CImageInfo Filtered;
+					Filtered.m_Width = Image.m_Width / Factor;
+					Filtered.m_Height = Image.m_Height / Factor;
+					Filtered.m_Format = CImageInfo::FORMAT_RGBA;
+					Filtered.m_pData = static_cast<uint8_t *>(malloc(Filtered.DataSize()));
+					if(Filtered.m_pData)
+					{
+						for(size_t Y = 0; Y < Filtered.m_Height; ++Y)
+							for(size_t X = 0; X < Filtered.m_Width; ++X)
+							{
+								unsigned aPremultiplied[3] = {};
+								unsigned Alpha = 0;
+								for(size_t Dy = 0; Dy < Factor; ++Dy)
+									for(size_t Dx = 0; Dx < Factor; ++Dx)
+									{
+										const uint8_t *pSample = Image.m_pData + ((Y * Factor + Dy) * Image.m_Width + X * Factor + Dx) * 4;
+										for(size_t Channel = 0; Channel < 3; ++Channel)
+											aPremultiplied[Channel] += pSample[Channel] * pSample[3];
+										Alpha += pSample[3];
+									}
+								uint8_t *pPixel = Filtered.m_pData + (Y * Filtered.m_Width + X) * 4;
+								for(size_t Channel = 0; Channel < 3; ++Channel)
+									pPixel[Channel] = Alpha ? (aPremultiplied[Channel] + Alpha / 2) / Alpha : 0;
+								pPixel[3] = (Alpha + Factor * Factor / 2) / (Factor * Factor);
+							}
+						Image = std::move(Filtered);
+					}
+				}
+				Banner.m_Id = Graphics()->LoadTextureRawMove(Image, 0, Banner.m_pFilename);
+			}
+		}
 		else if(g_pData->m_aImages[i].m_pFilename[0] == '\0') // handle special null image without filename
 			g_pData->m_aImages[i].m_Id = IGraphics::CTextureHandle();
 		else
@@ -982,78 +1026,92 @@ void CGameClient::OnRender()
 	// bestclient
 
 	// render all systems
-	// bestclient
-	if(g_Config.m_BcProfiler || g_Config.m_Debug)
+	if(m_DDFileViewer.PlaybackVisible())
 	{
-		if(g_Config.m_BcProfiler)
-			BestClientProfilerBeginPass();
-		for(auto &pComponent : m_vpAll)
-		{
-			const int64_t TimeStart = time_get_nanoseconds().count();
-			m_AspectRatio.PrepareComponent(pComponent);
-			pComponent->OnRender();
-			const int64_t TimeDelta = time_get_nanoseconds().count() - TimeStart;
-			bool MissingName = false;
-			if(g_Config.m_BcProfiler)
-				MissingName = BestClientProfilerAddRender(pComponent, TimeDelta);
-			const char *pName = nullptr;
-			if(g_Config.m_Debug || MissingName)
-				pName = GetComponentName(pComponent);
-			if(MissingName)
-				BestClientProfilerSetComponentName(pComponent, pName);
-			if(g_Config.m_Debug)
-			{
-				m_mCompTiming[pComponent].m_RenderTicks += TimeDelta;
-				m_mCompTiming[pComponent].m_pName = pName;
-			}
-		}
-		if(g_Config.m_BcProfiler)
-			BestClientProfilerCommitFrame();
+		m_Effects.OnRender();
+		m_Particles.OnRender();
 	}
 	else
 	{
-		for(auto &pComponent : m_vpAll)
+		// bestclient
+		if(g_Config.m_BcProfiler || g_Config.m_Debug)
 		{
-			m_AspectRatio.PrepareComponent(pComponent);
-			pComponent->OnRender();
-		}
-	}
-	// bestclient
-
-	if(g_Config.m_Debug)
-	{
-		m_PerfFrames++;
-		if(m_PerfFrames >= 120)
-		{
-			std::vector<CCompTiming> vCompTimings;
-			for(const auto &Pair : m_mCompTiming)
-				vCompTimings.push_back(Pair.second);
-			std::sort(vCompTimings.begin(), vCompTimings.end(), [](const CCompTiming &a, const CCompTiming &b) {
-				return (a.m_RenderTicks + a.m_UpdateTicks) > (b.m_RenderTicks + b.m_UpdateTicks);
-			});
-			log_info("perf", "=== COMPONENT BREAKDOWN (avg us/frame over 120 frames) ===");
-			for(size_t Index = 0; Index < std::min((size_t)10, vCompTimings.size()); Index++)
+			if(g_Config.m_BcProfiler)
+				BestClientProfilerBeginPass();
+			for(auto &pComponent : m_vpAll)
 			{
-				double AvgRenderUs = (vCompTimings[Index].m_RenderTicks / 1000.0) / m_PerfFrames;
-				double AvgUpdateUs = (vCompTimings[Index].m_UpdateTicks / 1000.0) / m_PerfFrames;
-				log_info("perf", "  #%zu: %-25s | Render: %6.1f us | Update: %6.1f us | Total: %6.1f us",
-					Index + 1, vCompTimings[Index].m_pName ? vCompTimings[Index].m_pName : "Unknown", AvgRenderUs, AvgUpdateUs, AvgRenderUs + AvgUpdateUs);
+				if(pComponent == &m_DDFileViewer)
+					continue;
+				const int64_t TimeStart = time_get_nanoseconds().count();
+				m_AspectRatio.PrepareComponent(pComponent);
+				pComponent->OnRender();
+				const int64_t TimeDelta = time_get_nanoseconds().count() - TimeStart;
+				bool MissingName = false;
+				if(g_Config.m_BcProfiler)
+					MissingName = BestClientProfilerAddRender(pComponent, TimeDelta);
+				const char *pName = nullptr;
+				if(g_Config.m_Debug || MissingName)
+					pName = GetComponentName(pComponent);
+				if(MissingName)
+					BestClientProfilerSetComponentName(pComponent, pName);
+				if(g_Config.m_Debug)
+				{
+					m_mCompTiming[pComponent].m_RenderTicks += TimeDelta;
+					m_mCompTiming[pComponent].m_pName = pName;
+				}
 			}
+			if(g_Config.m_BcProfiler)
+				BestClientProfilerCommitFrame();
+		}
+		else
+		{
+			for(auto &pComponent : m_vpAll)
+			{
+				if(pComponent != &m_DDFileViewer)
+				{
+					m_AspectRatio.PrepareComponent(pComponent);
+					pComponent->OnRender();
+				}
+			}
+		}
+		// bestclient
+
+		if(g_Config.m_Debug)
+		{
+			m_PerfFrames++;
+			if(m_PerfFrames >= 120)
+			{
+				std::vector<CCompTiming> vCompTimings;
+				for(const auto &Pair : m_mCompTiming)
+					vCompTimings.push_back(Pair.second);
+				std::sort(vCompTimings.begin(), vCompTimings.end(), [](const CCompTiming &a, const CCompTiming &b) {
+					return (a.m_RenderTicks + a.m_UpdateTicks) > (b.m_RenderTicks + b.m_UpdateTicks);
+				});
+				log_info("perf", "=== COMPONENT BREAKDOWN (avg us/frame over 120 frames) ===");
+				for(size_t Index = 0; Index < std::min((size_t)10, vCompTimings.size()); Index++)
+				{
+					double AvgRenderUs = (vCompTimings[Index].m_RenderTicks / 1000.0) / m_PerfFrames;
+					double AvgUpdateUs = (vCompTimings[Index].m_UpdateTicks / 1000.0) / m_PerfFrames;
+					log_info("perf", "  #%zu: %-25s | Render: %6.1f us | Update: %6.1f us | Total: %6.1f us",
+						Index + 1, vCompTimings[Index].m_pName ? vCompTimings[Index].m_pName : "Unknown", AvgRenderUs, AvgUpdateUs, AvgRenderUs + AvgUpdateUs);
+				}
+				m_mCompTiming.clear();
+				m_PerfFrames = 0;
+			}
+		}
+		else if(m_PerfFrames > 0)
+		{
 			m_mCompTiming.clear();
 			m_PerfFrames = 0;
 		}
-	}
-	else if(m_PerfFrames > 0)
-	{
-		m_mCompTiming.clear();
-		m_PerfFrames = 0;
-	}
 
-	// bestclient
-	m_AspectRatio.BeforeFogRect();
-	m_Optimizer.RenderFpsFogRect();
-	m_AspectRatio.AfterFogRect();
-	// bestclient
+		// bestclient
+		m_AspectRatio.BeforeFogRect();
+		m_Optimizer.RenderFpsFogRect();
+		m_AspectRatio.AfterFogRect();
+		// bestclient
+	}
+	m_DDFileViewer.OnRender();
 
 	// clear all events/input for this frame
 	Input()->Clear();
@@ -2076,25 +2134,6 @@ void CGameClient::InvalidateSnapshot()
 
 void CGameClient::OnNewSnapshot(bool DummySwapped)
 {
-	auto &&Evolve = [this](CNetObj_Character *pCharacter, int Tick) {
-		CWorldCore TempWorld;
-		CCharacterCore TempCore = CCharacterCore();
-		CTeamsCore TempTeams = CTeamsCore();
-		TempCore.Init(&TempWorld, Collision(), &TempTeams);
-		TempCore.Read(pCharacter);
-		TempCore.m_ActiveWeapon = pCharacter->m_Weapon;
-
-		while(pCharacter->m_Tick < Tick)
-		{
-			pCharacter->m_Tick++;
-			TempCore.Tick(false);
-			TempCore.Move();
-			TempCore.Quantize();
-		}
-
-		TempCore.Write(pCharacter);
-	};
-
 	InvalidateSnapshot();
 
 	m_NewTick = true;
@@ -2262,9 +2301,9 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 						}
 
 						if(EvolvePrev && m_Snap.m_aCharacters[Item.m_Id].m_Prev.m_Tick)
-							Evolve(&m_Snap.m_aCharacters[Item.m_Id].m_Prev, Client()->PrevGameTick(g_Config.m_ClDummy));
+							CCharacterCore::EvolveSnapshot(m_Snap.m_aCharacters[Item.m_Id].m_Prev, Client()->PrevGameTick(g_Config.m_ClDummy), Collision());
 						if(EvolveCur && m_Snap.m_aCharacters[Item.m_Id].m_Cur.m_Tick)
-							Evolve(&m_Snap.m_aCharacters[Item.m_Id].m_Cur, Client()->GameTick(g_Config.m_ClDummy));
+							CCharacterCore::EvolveSnapshot(m_Snap.m_aCharacters[Item.m_Id].m_Cur, Client()->GameTick(g_Config.m_ClDummy), Collision());
 
 						m_aClients[Item.m_Id].m_Snapped = *((const CNetObj_Character *)Item.m_pData);
 						m_aClients[Item.m_Id].m_Evolved = m_Snap.m_aCharacters[Item.m_Id].m_Cur;

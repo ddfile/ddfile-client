@@ -767,7 +767,7 @@ void CDemoPlayer::DoTick()
 			else
 			{
 				if(m_pListener)
-					m_pListener->OnDemoPlayerSnapshot(m_Snapshot.AsSnapshot(), DataSize);
+					m_pListener->OnDemoPlayerSnapshot(m_Snapshot.AsSnapshot(), DataSize, m_Info.m_Info.m_CurrentTick);
 
 				m_LastSnapshotDataSize = DataSize;
 				mem_copy(&m_LastSnapshotData, &m_Snapshot, DataSize);
@@ -794,7 +794,7 @@ void CDemoPlayer::DoTick()
 				m_LastSnapshotDataSize = DataSize;
 				mem_copy(&m_LastSnapshotData, m_aChunkData, DataSize);
 				if(m_pListener)
-					m_pListener->OnDemoPlayerSnapshot(m_aChunkData, DataSize);
+					m_pListener->OnDemoPlayerSnapshot(m_aChunkData, DataSize, m_Info.m_Info.m_CurrentTick);
 			}
 		}
 		else
@@ -803,7 +803,7 @@ void CDemoPlayer::DoTick()
 			if(!GotSnapshot && m_pListener && m_LastSnapshotDataSize != -1)
 			{
 				GotSnapshot = true;
-				m_pListener->OnDemoPlayerSnapshot(&m_LastSnapshotData, m_LastSnapshotDataSize);
+				m_pListener->OnDemoPlayerRepeatedSnapshot(&m_LastSnapshotData, m_LastSnapshotDataSize, m_Info.m_Info.m_CurrentTick);
 			}
 
 			// check the remaining types
@@ -1062,7 +1062,7 @@ bool CDemoPlayer::SeekTick(ETickOffset TickOffset)
 
 bool CDemoPlayer::SetPos(int WantedTick)
 {
-	if(!m_File)
+	if(!m_File || m_vKeyFrames.empty() || m_Info.m_Info.m_LastTick <= m_Info.m_Info.m_FirstTick)
 		return false;
 
 	// TODO: Early exit when WantedTick > m_Info.m_Info.m_CurrentTick && WantedTick <= m_Info.m_NextTick with https://github.com/ddnet/ddnet/issues/11681
@@ -1094,7 +1094,7 @@ bool CDemoPlayer::SetPos(int WantedTick)
 	const float Percent = (KeyFrameWantedTick - m_Info.m_Info.m_FirstTick) / (float)(m_Info.m_Info.m_LastTick - m_Info.m_Info.m_FirstTick);
 
 	// get correct key frame
-	size_t KeyFrame = std::clamp<size_t>(m_vKeyFrames.size() * Percent, 0, m_vKeyFrames.size() - 1);
+	size_t KeyFrame = std::min<size_t>(m_vKeyFrames.size() * std::clamp(Percent, 0.0f, 1.0f), m_vKeyFrames.size() - 1);
 	while(KeyFrame < m_vKeyFrames.size() - 1 && m_vKeyFrames[KeyFrame].m_Tick < KeyFrameWantedTick)
 		KeyFrame++;
 	while(KeyFrame > 0 && m_vKeyFrames[KeyFrame].m_Tick > KeyFrameWantedTick)
@@ -1146,6 +1146,14 @@ void CDemoPlayer::SetSpeedIndex(int SpeedIndex)
 void CDemoPlayer::AdjustSpeedIndex(int Offset)
 {
 	SetSpeedIndex(std::clamp(m_SpeedIndex + Offset, 0, (int)(std::size(DEMO_SPEEDS) - 1)));
+}
+
+bool CDemoPlayer::ReadNextTick()
+{
+	if(!IsPlaying() || m_Info.m_Info.m_Paused || m_Info.m_Info.m_CurrentTick >= m_Info.m_Info.m_LastTick)
+		return false;
+	DoTick();
+	return IsPlaying();
 }
 
 void CDemoPlayer::Update(bool RealTime)
@@ -1420,7 +1428,7 @@ public:
 	DEMOFUNC_SNAPSHOT m_pfnSnapshot;
 	void *m_pSnapshotUser;
 
-	void OnDemoPlayerSnapshot(void *pData, int Size) override
+	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override
 	{
 		const CDemoPlayer::CPlaybackInfo *pInfo = m_pDemoPlayer->Info();
 

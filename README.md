@@ -1,3 +1,15 @@
+# DDFile Client
+
+This experimental Viewer build uses BestClient 3.1.1. It lets players test the in-game Viewer while keeping the BestClient demo tools available for ordinary demo playback.
+
+- Extract the Windows preview into its own directory and run `DDNet.exe`.
+- On a server, open **Esc** and select **Viewer** beside the editor.
+- DDNet recordings are public. DDFile player demos require browser sign-in and access to the recording's project.
+- Viewer preferences and temporary recordings use `ddfile-viewer` inside the regular game settings folder.
+- Windows preview updates use the signed `bestclient/windows-x64` feed.
+
+The upstream BestClient documentation follows.
+
 <div align="center">
   <img src="https://badges4noxy.vercel.app/badges/bestclient/bc_logo.webp" alt="BestClient" width="640" />
   <p>Custom DDNet client fork focused on comfort, customization, native tooling, and competitive quality-of-life features.</p>

@@ -2708,3 +2708,107 @@ Join
 
 Press '%s' to show cursor.
 == 按下 '%s' 以显示光标。
+
+# DDFile Viewer
+
+Could not open the browser.
+== 无法打开浏览器。
+
+Sign-in timed out. Try again.
+== 登录超时，请重试。
+
+The DDFile archive is temporarily unavailable.
+== DDFile 档案暂时不可用。
+
+DDFile has no player demos for this map.
+== DDFile 没有这张地图的玩家录像。
+
+Sign in to DDFile to watch player demos.
+== 登录 DDFile 以观看玩家录像。
+
+This demo requires DDNet access on DDFile.
+== 观看此录像需要 DDFile 上的 DDNet 权限。
+
+This demo is no longer available.
+== 此录像已不可用。
+
+Confirm code %s in your browser
+== 在浏览器中确认代码 %s
+
+Finding DDFile demos…
+== 正在查找 DDFile 录像…
+
+Sign in with DDFile
+== 登录 DDFile
+
+Refresh demos
+== 刷新录像列表
+
+DDFile player demos
+== DDFile 玩家录像
+
+Player demos
+== 玩家录像
+
+Export is available for public and local demos.
+== 可以导出公开和本地录像的片段。
+
+Could not save the demo.
+== 无法保存录像。
+
+Downloading update…
+== 正在下载更新…
+
+Update ready
+== 更新已准备就绪
+
+Refresh project access in your DDFile account, then sign in again.
+== 请在 DDFile 账户中刷新项目权限，然后重新登录。
+
+Recordings
+== 录像
+
+No recorded camera data
+== 录像中没有自动镜头数据
+
+Retry
+== 重试
+
+Choose demo
+== 选择录像
+
+Switch to DDNet
+== 切换到 DDNet
+
+Switch to DDFile
+== 切换到 DDFile
+
+Switch between Rank and TeamRank
+== 在 Rank 和 TeamRank 之间切换
+
+Sign in
+== 登录
+
+Return
+== 返回
+
+Could not start video rendering.
+== 无法开始渲染视频。
+
+[DDFile]
+Viewer
+== 回放
+
+These demos require %s access on DDFile.
+== 观看这些录像需要 DDFile 上的 %s 权限。
+
+# DDFile Client
+
+Based on BestClient
+== 基于BestClient
+
+(On Latest)
+== (已是最新版)
+
+(Fetching Update Info)
+== (正在检查更新)

@@ -2708,3 +2708,107 @@ Join
 
 Press '%s' to show cursor.
 == Нажмите '%s', чтобы показать курсор.
+
+# DDFile Viewer
+
+Could not open the browser.
+== Не удалось открыть браузер.
+
+Sign-in timed out. Try again.
+== Время входа истекло. Попробуй ещё раз.
+
+The DDFile archive is temporarily unavailable.
+== Архив DDFile временно недоступен.
+
+DDFile has no player demos for this map.
+== На DDFile нет демо игроков для этой карты.
+
+Sign in to DDFile to watch player demos.
+== Войди в DDFile, чтобы смотреть демо игроков.
+
+This demo requires DDNet access on DDFile.
+== Для просмотра этого демо нужен доступ к DDNet на DDFile.
+
+This demo is no longer available.
+== Это демо больше недоступно.
+
+Confirm code %s in your browser
+== Подтверди код %s в браузере
+
+Finding DDFile demos…
+== Поиск демо на DDFile…
+
+Sign in with DDFile
+== Войти через DDFile
+
+Refresh demos
+== Обновить список
+
+DDFile player demos
+== Демо игроков DDFile
+
+Player demos
+== Демо игроков
+
+Export is available for public and local demos.
+== Вырезки можно сохранять из публичных и локальных демо.
+
+Could not save the demo.
+== Не удалось сохранить демо.
+
+Downloading update…
+== Загрузка обновления…
+
+Update ready
+== Обновление готово
+
+Refresh project access in your DDFile account, then sign in again.
+== Обнови доступ к проекту в аккаунте DDFile и войди снова.
+
+Recordings
+== Записи
+
+No recorded camera data
+== В демо нет данных автокамеры
+
+Retry
+== Повторить
+
+Choose demo
+== Выбрать демо
+
+Switch to DDNet
+== Переключиться на DDNet
+
+Switch to DDFile
+== Переключиться на DDFile
+
+Switch between Rank and TeamRank
+== Переключиться между Rank и TeamRank
+
+Sign in
+== Войти
+
+Return
+== Назад
+
+Could not start video rendering.
+== Не удалось начать рендеринг видео.
+
+[DDFile]
+Viewer
+== Просмотр
+
+These demos require %s access on DDFile.
+== Для этих демо нужен доступ к %s на DDFile.
+
+# DDFile Client
+
+Based on BestClient
+== На базе BestClient
+
+(On Latest)
+== (Последняя версия)
+
+(Fetching Update Info)
+== (Проверка обновлений)

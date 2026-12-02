@@ -74,6 +74,7 @@ public:
 	void WriteToFileAndMemory(IStorage *pStorage, const char *pDest, int StorageType);
 	// Download to the filesystem only.
 	void WriteToFile(IStorage *pStorage, const char *pDest, int StorageType);
+	void WriteToFileAbsolute(const char *pAbsoluteDest);
 	// Don't place the file in the specified location until
 	// `OnValidation(true)` has been called.
 	void ValidateBeforeOverwrite(bool ValidateBeforeOverwrite) { m_ValidateBeforeOverwrite = ValidateBeforeOverwrite; }
@@ -144,7 +145,7 @@ protected:
 	static const char *GetRequestType(REQUEST Type);
 
 	// Request
-	char m_aUrl[256] = "";
+	char m_aUrl[512] = "";
 	REQUEST m_Type = REQUEST::GET;
 	unsigned char *m_pBody = nullptr;
 	size_t m_BodyLength = 0;

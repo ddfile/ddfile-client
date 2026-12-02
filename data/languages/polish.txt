@@ -2708,3 +2708,53 @@ Join
 
 Press '%s' to show cursor.
 == Naciśnij '%s' ,aby włączyć kursor.
+
+# DDFile Viewer
+
+Switch to DDNet
+== Przełącz na DDNet
+
+Switch to DDFile
+== Przełącz na DDFile
+
+Switch between Rank and TeamRank
+== Przełącz między Rank i TeamRank
+
+Sign in
+== Zaloguj się
+
+Return
+== Wróć
+
+Choose demo
+== Wybierz demo
+
+Sign in to DDFile to watch player demos.
+== Zaloguj się do DDFile, aby oglądać dema graczy.
+
+Confirm code %s in your browser
+== Potwierdź kod %s w przeglądarce
+
+Could not start video rendering.
+== Nie udało się rozpocząć renderowania wideo.
+
+No recorded camera data
+== Brak nagranych danych kamery
+
+[DDFile]
+Viewer
+== Odtwarzacz
+
+These demos require %s access on DDFile.
+== Oglądanie tych dem wymaga dostępu do %s w DDFile.
+
+# DDFile Client
+
+Based on BestClient
+== Na bazie BestClient
+
+(On Latest)
+== (Najnowsza wersja)
+
+(Fetching Update Info)
+== (Sprawdzanie aktualizacji)

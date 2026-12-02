@@ -2707,4 +2707,54 @@ Moved ingame
 == 
 
 https://wiki.ddnet.org/wiki/Mapping
-== 
+==
+
+# DDFile Viewer
+
+Switch to DDNet
+== DDNet булагына өтүү
+
+Switch to DDFile
+== DDFile булагына өтүү
+
+Switch between Rank and TeamRank
+== Rank менен TeamRank ортосунда которулуу
+
+Sign in
+== Кирүү
+
+Return
+== Артка
+
+Choose demo
+== Демо тандоо
+
+Sign in to DDFile to watch player demos.
+== Оюнчулардын демолорун көрүү үчүн DDFile'га кириңиз.
+
+Confirm code %s in your browser
+== Браузерде %s кодун ырастоо
+
+Could not start video rendering.
+== Видео түзүүнү баштоо мүмкүн болгон жок.
+
+No recorded camera data
+== Камеранын жазылган маалыматы жок
+
+[DDFile]
+Viewer
+== Көрүү
+
+These demos require %s access on DDFile.
+== Бул демолорду көрүү үчүн DDFile'да %s долбооруна кирүү укугу керек.
+
+# DDFile Client
+
+Based on BestClient
+== Негизи: BestClient
+
+(On Latest)
+== (Эң акыркы нуска)
+
+(Fetching Update Info)
+== (Жаңыртуулар текшерилүүдө)
