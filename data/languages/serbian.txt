@@ -2717,6 +2717,9 @@ Switch to DDNet
 Switch to DDFile
 == Prebaci na DDFile
 
+Next demo
+== Sledeći demo
+
 Switch between Rank and TeamRank
 == Prebaci između Rank i TeamRank
 

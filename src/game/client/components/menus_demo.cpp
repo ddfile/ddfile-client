@@ -871,11 +871,15 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 			str_copy(aDemoName, GameClient()->Map()->BaseName());
 		const float FontSize = ButtonbarHeight * 0.5f;
 		const auto DrawLink = [&](const CUIRect &Rect, const char *pLabel, const char *pTooltip, CButtonContainer &Id) {
-			Ui()->DoLabel(&Rect, pLabel, FontSize, TEXTALIGN_ML);
+			SLabelProperties Props;
+			Props.m_MaxWidth = Rect.w;
+			Props.m_EllipsisAtEnd = true;
+			Props.m_EnableWidthCheck = false;
+			Ui()->DoLabel(&Rect, pLabel, FontSize, TEXTALIGN_ML, Props);
 			if(!pTooltip)
 				return false;
 			CUIRect Underline = Rect;
-			Underline.w = TextRender()->TextWidth(FontSize, pLabel);
+			Underline.w = std::min(Rect.w, TextRender()->TextWidth(FontSize, pLabel));
 			Underline.y += (Rect.h + FontSize) / 2.0f;
 			Underline.h = 1.0f;
 			Underline.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Ui()->HotItem() == &Id ? 0.9f : 0.45f), IGraphics::CORNER_NONE, 0.0f);
@@ -885,7 +889,18 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 		const char *pBoard = Viewer.CurrentBoard();
 		if(pBoard[0])
 		{
+			int Position;
+			const int Count = Viewer.ReplaySeries(Position);
 			CUIRect Board;
+			if(Count > 1 && Position)
+			{
+				char aCount[24];
+				str_format(aCount, sizeof(aCount), "%d/%d", Position, Count);
+				CUIRect Counter;
+				NameBar.VSplitRight(TextRender()->TextWidth(FontSize, aCount) + 1.0f, &NameBar, &Counter);
+				NameBar.VSplitRight(5.0f, &NameBar, nullptr);
+				Ui()->DoLabel(&Counter, aCount, FontSize, TEXTALIGN_ML);
+			}
 			NameBar.VSplitRight(TextRender()->TextWidth(FontSize, pBoard) + 1.0f, &NameBar, &Board);
 			NameBar.VSplitRight(8.0f, &NameBar, nullptr);
 			static CButtonContainer s_BoardButton;
@@ -899,18 +914,28 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 		const char *pSwitchSource = Viewer.CanSwitchArchive() ? (Viewer.UsingDDFile() ? Localize("Switch to DDNet") : Localize("Switch to DDFile")) : nullptr;
 		if(DrawLink(Source, pSource, pSwitchSource, s_SourceButton))
 			Viewer.SwitchArchive();
-		str_format(aBuf, sizeof(aBuf), ": %s", Viewer.ReplayName()[0] ? Viewer.ReplayName() : aDemoName);
+		CUIRect Separator;
+		NameBar.VSplitLeft(TextRender()->TextWidth(FontSize, ": "), &Separator, &NameBar);
+		Ui()->DoLabel(&Separator, ": ", FontSize, TEXTALIGN_ML);
+		const char *pName = Viewer.ReplayName()[0] ? Viewer.ReplayName() : aDemoName;
+		CUIRect Name;
+		NameBar.VSplitLeft(std::min(NameBar.w, TextRender()->TextWidth(FontSize, pName)), &Name, nullptr);
+		int Position;
+		const int Count = Viewer.ReplaySeries(Position);
+		static CButtonContainer s_ReplayNameButton;
+		if(DrawLink(Name, pName, Position && Count > 1 ? Localize("Next demo") : nullptr, s_ReplayNameButton))
+			Viewer.SwitchRun();
 	}
 	else
 	{
 		pPlayer->GetDemoName(aDemoName, sizeof(aDemoName));
 		str_format(aBuf, sizeof(aBuf), Localize("Demofile: %s"), aDemoName);
+		SLabelProperties Props;
+		Props.m_MaxWidth = NameBar.w;
+		Props.m_EllipsisAtEnd = true;
+		Props.m_EnableWidthCheck = false;
+		Ui()->DoLabel(&NameBar, aBuf, Button.h * 0.5f, TEXTALIGN_ML, Props);
 	}
-	SLabelProperties Props;
-	Props.m_MaxWidth = NameBar.w;
-	Props.m_EllipsisAtEnd = true;
-	Props.m_EnableWidthCheck = false;
-	Ui()->DoLabel(&NameBar, aBuf, Button.h * 0.5f, TEXTALIGN_ML, Props);
 
 	if(IncreaseDemoSpeed)
 	{
