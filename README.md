@@ -5,7 +5,7 @@ This experimental Viewer build uses BestClient 3.1.1. It lets players test the i
 - Download `03-BestClient-windows.zip` from [GitHub Releases](https://github.com/ddfile/ddfile-client/releases), extract it into its own directory and run `DDNet.exe`.
 - On a server, open **Esc** and select **Viewer** beside the editor.
 - Click the demo name to cycle through available recordings, or click Rank or TeamRank to switch categories.
-- DDNet recordings are public. DDFile player demos require browser sign-in and access to the recording's project.
+- DDNet recordings are public. DDFile player demos require browser sign-in and access to the recording's project. Remember access on Windows to stay connected between launches.
 - Viewer preferences and temporary recordings use `ddfile-viewer` inside the regular game settings folder.
 - Windows preview updates use the signed `bestclient/windows-x64` feed.
 
