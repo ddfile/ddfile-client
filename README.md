@@ -20,7 +20,8 @@ Settings and cache use `%APPDATA%\DDFile-Client`. On first start, the client cop
 
 1. Verify Viewer sign-in and shared archive playback with a live DDNet account.
 2. Port and verify Viewer on official DDNet and BestClient. Use the shared `DDNet` settings folder and the existing `Teeworlds` folder as fallback when `DDNet` is absent. Keep Viewer-only state under `ddfile-viewer`, and verify that fresh installs create no separate `DDFile-Client` profile. Preserve files in existing preview profiles during migration.
-3. Update the website and release the builds in DDNet, TClient, BestClient order.
+3. Test Viewer sign-in, role checks, and complete protected demo downloads from several Russian networks. If Cloudflare prevents reliable access, verify a Viewer endpoint on independent infrastructure for the whole flow, including downloads with short-lived authorization. Check that recordings remain restricted to entitled accounts.
+4. Update the website and release the builds in DDNet, TClient, BestClient order.
 
 ## Update a private preview
 
