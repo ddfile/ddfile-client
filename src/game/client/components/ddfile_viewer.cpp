@@ -1806,7 +1806,6 @@ void CDDFileViewer::RenderPlaybackUi()
 	}
 	if(m_ArchivePickerOpen && (!m_pPlayer || m_ArchiveBehindPicker))
 	{
-		Ui()->SetHotItem(nullptr);
 		RenderArchivePicker(Screen);
 	}
 	Ui()->RenderPopupMenus();
