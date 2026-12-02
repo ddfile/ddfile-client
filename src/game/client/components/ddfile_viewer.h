@@ -84,6 +84,11 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		vec2 m_Pos;
 		int m_Value;
 	};
+	struct CReplayAnchor
+	{
+		vec2 m_Position;
+		int m_Checkpoint = -1;
+	};
 
 	CSnapshotDelta m_Delta;
 	CNetObjHandler m_NetObjects;
@@ -117,9 +122,11 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int m_SliceEnd = -1;
 	bool m_ArchiveOpen = false;
 	bool m_ArchivePickerOpen = false;
+	bool m_WaitingInMenu = false;
 	bool m_ControlsVisible = true;
 	bool m_DDNetHasNoReplay = false;
-	bool m_CheckPublicBeforeDDFile = false;
+	bool m_FallBackToDDNet = false;
+	bool m_SaveArchiveSource = false;
 	bool m_CheckingAvailability = false;
 	bool m_DDFileAvailable = false;
 	bool m_OfficialDownload = false;
@@ -132,8 +139,15 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	char m_aTemporaryDemo[IO_MAX_PATH_LENGTH] = "";
 	char m_aPlayingDemo[IO_MAX_PATH_LENGTH] = "";
 	char m_aCompressedDemo[IO_MAX_PATH_LENGTH] = "";
-	std::optional<vec2> m_ViewerPosition;
-	std::optional<vec2> m_EntryPosition;
+	std::optional<CReplayAnchor> m_ViewerPosition;
+	std::optional<CReplayAnchor> m_SeekAnchor;
+	std::unique_ptr<CDemoPlayer> m_pPendingPlayer;
+	std::unique_ptr<CReplayMap> m_pPendingReplayMap;
+	int m_PendingStorageType = 0;
+	int m_ReplayCheckpoint = -1;
+	int m_SeekCheckpoint = -1;
+	int m_BestPositionCheckpoint = -1;
+	std::optional<vec2> m_PreviousSeekPosition;
 	std::chrono::steady_clock::time_point m_PositionDeadline;
 	int m_BestPositionTick = -1;
 	float m_BestPositionDistance = 0.0f;
@@ -159,7 +173,13 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void RestoreAfterVideo();
 #endif
 
-	const char *PlayLocal(const char *pPath, int StorageType, bool UseVideo = false);
+	const char *PlayLocal(const char *pPath, int StorageType, bool UseVideo = false, const std::optional<CReplayAnchor> &Anchor = std::nullopt);
+	const char *ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, int StorageType, std::optional<int> Tick);
+	void ClearPendingReplay();
+	void CompleteArchivePlayback();
+	void ShowArchiveError(const char *pError);
+	bool TryPublicFallback();
+	bool ArchiveLoading() const;
 	std::unique_ptr<CReplayMap> LoadReplayMap(CDemoPlayer &Player, const CMapInfo &MapInfo);
 	void ReleaseReplayMap(std::unique_ptr<CReplayMap> &pMap);
 	void CancelArchiveRequest();
@@ -197,6 +217,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int RecordedPlayer() const;
 	int ReplayFocus() const;
 	void FindStartPosition();
+	void ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick);
 	void RenderDemoScene();
 	void RenderPlaybackUi();
 	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override;
@@ -216,9 +237,9 @@ public:
 	CDDFileViewer();
 	~CDDFileViewer() override;
 	int Sizeof() const override { return sizeof(*this); }
-	bool Active() const { return PlaybackVisible() || (m_ArchiveOpen && m_ArchivePickerOpen); }
-	bool PlaybackVisible() const { return m_pPlayer && !m_EntryPosition; }
-	bool Opening() const { return m_ArchiveOpen && !Active() && !m_pArchiveError; }
+	bool Active() const { return PlaybackVisible() || (m_ArchiveOpen && m_ArchivePickerOpen && !ArchiveLoading()); }
+	bool PlaybackVisible() const { return m_pPlayer != nullptr; }
+	bool Opening() const { return (m_ArchiveOpen || m_pPendingPlayer) && !Active(); }
 	bool ShowOpeningIndicator() const;
 	bool ShowViewerButton();
 	bool HasArchive() const { return m_ArchiveOpen; }
