@@ -2744,3 +2744,6 @@ Downloading update…
 
 Update ready
 == Обновление готово
+
+Refresh project access in your DDFile account, then sign in again.
+== Обнови доступ к проекту в аккаунте DDFile и войди снова.

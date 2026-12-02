@@ -47,6 +47,8 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	{
 		std::array<std::optional<CNetObj_Character>, MAX_CLIENTS> m_aCharacters;
 		std::array<CAppearance, MAX_CLIENTS> m_aAppearance;
+		std::array<std::optional<CNetObj_DDNetSpectatorInfo>, MAX_CLIENTS> m_aCameraInfo;
+		std::array<vec2, MAX_CLIENTS> m_aAimTargets{};
 		std::vector<std::pair<int, CProjectileData>> m_vProjectiles;
 		std::vector<std::pair<int, CPickupData>> m_vPickups;
 		std::vector<CLaserData> m_vLasers;
@@ -94,6 +96,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int m_SliceEnd = -1;
 	bool m_ArchiveOpen = false;
 	bool m_ShowPlayerDemos = false;
+	bool m_AutoCamera = true;
 	const char *m_pArchiveError = nullptr;
 	char m_aTemporaryDemo[IO_MAX_PATH_LENGTH] = "";
 	char m_aTemporaryMap[IO_MAX_PATH_LENGTH] = "";
@@ -125,6 +128,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void StopPlayback();
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
+	int ReplayFocus() const;
 	void FindStartPosition();
 	void RenderDemoScene();
 	void RenderPlaybackUi();
@@ -148,6 +152,8 @@ public:
 	bool Active() const { return m_pPlayer != nullptr || m_ArchiveOpen; }
 	const char *Open(const char *pPath);
 	void RenderArchiveControls(CUIRect &Area);
+	bool CanUseAutoCamera() const;
+	bool &AutoCamera() { return m_AutoCamera; }
 	int &SliceBegin() { return m_SliceBegin; }
 	int &SliceEnd() { return m_SliceEnd; }
 	bool CanExport() const { return m_pPlayer && (!m_ArchiveOpen || m_Source == 0); }
@@ -157,7 +163,11 @@ public:
 	void OnInit() override;
 	void OnReset() override { Close(); }
 	void OnMapLoad() override { Close(); }
-	void OnShutdown() override { Close(); }
+	void OnShutdown() override
+	{
+		CancelLogin();
+		Close();
+	}
 	void OnUpdate() override;
 	void OnRender() override;
 	bool OnInput(const IInput::CEvent &Event) override;

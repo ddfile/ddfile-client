@@ -16,6 +16,12 @@ Replays of an older map version start at the beginning on the map embedded in th
 
 Settings and cache use `%APPDATA%\DDFile-Client`. On first start, the client copies `settings_ddnet.cfg` (including keybinds) and `settings_tclient.cfg` from `%APPDATA%\DDNet` when it has no settings of its own. To import manually into an existing profile, close DDFile Client, back up its settings files, and copy the two files into `%APPDATA%\DDFile-Client`. That folder takes priority over files beside the executable.
 
+## Before public releases
+
+1. Verify Viewer sign-in and shared archive playback with a live DDNet account.
+2. Port and verify Viewer on official DDNet and BestClient. Use the shared `DDNet` settings folder and the existing `Teeworlds` folder as fallback when `DDNet` is absent. Keep Viewer-only state under `ddfile-viewer`, and verify that fresh installs create no separate `DDFile-Client` profile. Preserve files in existing preview profiles during migration.
+3. Update the website and release the builds in DDNet, TClient, BestClient order.
+
 ## Update a private preview
 
 The Windows updater first ships in 0.1.2. When coming from 0.1.0 or 0.1.1, extract a current release and launch it with your existing DDFile profile.

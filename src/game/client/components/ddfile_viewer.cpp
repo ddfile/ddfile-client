@@ -57,12 +57,12 @@ struct CDDFileViewer::CReplayMap
 	CMapRenderer m_Background;
 	CMapRenderer m_Foreground;
 
-	void Render(ERenderType Type, vec2 Center, std::chrono::nanoseconds Time)
+	void Render(ERenderType Type, vec2 Center, float Zoom, std::chrono::nanoseconds Time)
 	{
 		CRenderLayerParams Params{};
 		Params.m_RenderType = Type;
 		Params.m_Center = Center;
-		Params.m_Zoom = 1.0f;
+		Params.m_Zoom = Zoom;
 		Params.m_TileAndQuadBuffering = true;
 		Params.m_RenderTileBorder = true;
 		m_Envelope.SetRecordedTime(Time);
@@ -256,7 +256,6 @@ void CDDFileViewer::SelectArchive(int Source)
 	if(m_pArchiveRequest)
 		m_pArchiveRequest->Abort();
 	m_pArchiveRequest.reset();
-	CancelLogin();
 	StopPlayback();
 	m_Source = Source;
 	g_Config.m_ClDdfileViewerSource = Source;
@@ -280,6 +279,8 @@ void CDDFileViewer::AddArchiveAuthorization(IHttpRequest &Request)
 
 void CDDFileViewer::StartLogin()
 {
+	if(m_aLoginProof[0])
+		return;
 	SHA256_DIGEST Random;
 	secure_random_fill(Random.data, sizeof(Random.data));
 	sha256_str(Random, m_aLoginProof, sizeof(m_aLoginProof));
@@ -316,7 +317,8 @@ void CDDFileViewer::UpdateLogin()
 	if(Now >= m_LoginDeadline)
 	{
 		CancelLogin();
-		m_pArchiveError = Localize("Sign-in timed out. Try again.");
+		if(m_ArchiveOpen && m_Source == 1)
+			m_pArchiveError = Localize("Sign-in timed out. Try again.");
 		return;
 	}
 	if(m_pLoginRequest)
@@ -335,7 +337,8 @@ void CDDFileViewer::UpdateLogin()
 				{
 					m_LoginTicket.assign(Ticket.u.string.ptr, Ticket.u.string.length);
 					CancelLogin();
-					FetchArchive();
+					if(m_ArchiveOpen && m_Source == 1 && Client()->State() == IClient::STATE_ONLINE)
+						FetchArchive();
 					return;
 				}
 			}
@@ -502,6 +505,11 @@ void CDDFileViewer::UpdateArchive()
 	}
 	else if(m_Source == 1 && Status == 403)
 		pError = Localize("This demo requires DDNet access on DDFile.");
+	else if(m_Source == 1 && Status == 409)
+	{
+		m_LoginTicket.clear();
+		pError = Localize("Refresh project access in your DDFile account, then sign in again.");
+	}
 	else if(m_Source == 1 && Status == 404)
 		pError = Localize("This demo is no longer available.");
 	else if(Status == 429 && m_Source == 0)
@@ -543,7 +551,6 @@ void CDDFileViewer::Close()
 	if(m_pArchiveRequest)
 		m_pArchiveRequest->Abort();
 	m_pArchiveRequest.reset();
-	CancelLogin();
 	StopPlayback();
 	GameClient()->m_Menus.CloseViewerCutPopup();
 	m_ArchiveOpen = false;
@@ -565,6 +572,7 @@ void CDDFileViewer::Close()
 
 void CDDFileViewer::OnUpdate()
 {
+	UpdateLogin();
 	if(!Active())
 		return;
 	if(Client()->State() != IClient::STATE_ONLINE)
@@ -577,7 +585,6 @@ void CDDFileViewer::OnUpdate()
 		SelectArchive(std::exchange(m_NextSource, -1));
 		return;
 	}
-	UpdateLogin();
 	if(m_pArchiveRequest)
 	{
 		UpdateArchive();
@@ -643,6 +650,8 @@ void CDDFileViewer::ReadSnapshot(void *pData, int Size, bool CollectEvents)
 	std::swap(m_Previous, m_Current);
 	m_Current.m_aCharacters = {};
 	m_Current.m_aAppearance = {};
+	m_Current.m_aCameraInfo = {};
+	m_Current.m_aAimTargets = {};
 	m_Current.m_vProjectiles.clear();
 	m_Current.m_vPickups.clear();
 	m_Current.m_vLasers.clear();
@@ -692,8 +701,19 @@ void CDDFileViewer::ReadSnapshot(void *pData, int Size, bool CollectEvents)
 				break;
 			}
 			case NETOBJTYPE_DDNETCHARACTER:
-				Appearance.m_Frozen = static_cast<const CNetObj_DDNetCharacter *>(pObject)->m_FreezeEnd != 0;
+			{
+				const auto &Character = *static_cast<const CNetObj_DDNetCharacter *>(pObject);
+				Appearance.m_Frozen = Character.m_FreezeEnd != 0;
+				m_Current.m_aAimTargets[Id] = vec2(Character.m_TargetX, Character.m_TargetY);
 				break;
+			}
+			case NETOBJTYPE_DDNETSPECTATORINFO:
+			{
+				const auto &Camera = *static_cast<const CNetObj_DDNetSpectatorInfo *>(pObject);
+				if(Camera.m_HasCameraInfo && Camera.m_Zoom > 0)
+					m_Current.m_aCameraInfo[Id] = Camera;
+				break;
+			}
 			case NETOBJTYPE_DDNETPLAYER:
 				Appearance.m_Inactive = (static_cast<const CNetObj_DDNetPlayer *>(pObject)->m_Flags & (EXPLAYERFLAG_AFK | EXPLAYERFLAG_PAUSED)) != 0;
 				break;
@@ -913,6 +933,23 @@ int CDDFileViewer::RecordedPlayer() const
 	return m_Current.m_LocalId;
 }
 
+int CDDFileViewer::ReplayFocus() const
+{
+	const int Recorded = RecordedPlayer();
+	if(Recorded >= 0 && m_Current.m_aCharacters[Recorded])
+		return Recorded;
+	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
+		if(m_Current.m_aCharacters[Id])
+			return Id;
+	return -1;
+}
+
+bool CDDFileViewer::CanUseAutoCamera() const
+{
+	const int Focus = ReplayFocus();
+	return Focus >= 0 && m_Current.m_aCameraInfo[Focus].has_value();
+}
+
 void CDDFileViewer::FindStartPosition()
 {
 	using Clock = std::chrono::steady_clock;
@@ -964,27 +1001,35 @@ void CDDFileViewer::OnRender()
 
 void CDDFileViewer::RenderDemoScene()
 {
-	int Focus = RecordedPlayer();
-	if(Focus < 0 || !m_Current.m_aCharacters[Focus])
-	{
-		Focus = -1;
-		for(int Id = 0; Id < MAX_CLIENTS && Focus == -1; ++Id)
-			if(m_Current.m_aCharacters[Id])
-				Focus = Id;
-	}
-	const vec2 Center = Focus < 0 ? GameClient()->m_Camera.m_Center : CharacterPosition(Focus);
+	const int Focus = ReplayFocus();
+	vec2 Center = Focus < 0 ? GameClient()->m_Camera.m_Center : CharacterPosition(Focus);
 	const auto &Playback = *m_pPlayer->Info();
 	const float Intra = std::clamp(Playback.m_IntraTick, 0.0f, 1.0f);
+	float Zoom = 1.0f;
+	if(m_AutoCamera && Focus >= 0 && m_Current.m_aCameraInfo[Focus])
+	{
+		const auto &Camera = *m_Current.m_aCameraInfo[Focus];
+		const auto &Previous = m_Previous.m_aCameraInfo[Focus];
+		const int PreviousZoom = Previous ? Previous->m_Zoom : Camera.m_Zoom;
+		Zoom = std::clamp(mix((float)PreviousZoom, (float)Camera.m_Zoom, Intra) / 1000.0f, 0.1f, 20.0f);
+		const auto Target = mix(m_Previous.m_aAimTargets[Focus], m_Current.m_aAimTargets[Focus], Intra);
+		const float TargetLength = length(Target);
+		if(TargetLength > 0.0001f)
+		{
+			const float Offset = std::max(TargetLength - Camera.m_Deadzone, 0.0f) * (Camera.m_FollowFactor / 100.0f);
+			Center += normalize_pre_length(Target, TargetLength) * std::min(Offset, 350.0f * Zoom);
+		}
+	}
 	const float Tick = mix((float)Playback.m_PreviousTick, (float)Playback.m_Info.m_CurrentTick, Intra);
 	constexpr float TickSpeed = static_cast<float>(SERVER_TICK_SPEED);
 	const float Time = std::max(0.0f, Tick - Playback.m_Info.m_FirstTick) / TickSpeed;
 	const float MapSeconds = (Tick - m_Current.m_RoundStartTick.value_or(Playback.m_Info.m_FirstTick)) / TickSpeed;
 	const auto MapTime = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<float>(MapSeconds));
 	if(m_pReplayMap)
-		m_pReplayMap->Render(RENDERTYPE_BACKGROUND, Center, MapTime);
+		m_pReplayMap->Render(RENDERTYPE_BACKGROUND, Center, Zoom, MapTime);
 	else
-		GameClient()->m_MapLayersBackground.RenderAt(Center, 1.0f, MapTime);
-	const CScreenRect Screen = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), 1.0f);
+		GameClient()->m_MapLayersBackground.RenderAt(Center, Zoom, MapTime);
+	const CScreenRect Screen = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), Zoom);
 	Graphics()->MapScreen(Screen);
 	RenderReplayEvents(Center, Tick);
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_PROJECTILE_TRAIL);
@@ -1050,9 +1095,9 @@ void CDDFileViewer::RenderDemoScene()
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 	Graphics()->QuadsSetRotation(0);
 	if(m_pReplayMap)
-		m_pReplayMap->Render(RENDERTYPE_FOREGROUND, Center, MapTime);
+		m_pReplayMap->Render(RENDERTYPE_FOREGROUND, Center, Zoom, MapTime);
 	else
-		GameClient()->m_MapLayersForeground.RenderAt(Center, 1.0f, MapTime);
+		GameClient()->m_MapLayersForeground.RenderAt(Center, Zoom, MapTime);
 	Graphics()->MapScreen(Screen);
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_EXPLOSIONS);
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_EXTRA);
