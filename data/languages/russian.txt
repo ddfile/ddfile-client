@@ -2747,3 +2747,12 @@ Update ready
 
 Refresh project access in your DDFile account, then sign in again.
 == Обнови доступ к проекту в аккаунте DDFile и войди снова.
+
+Recordings
+== Записи
+
+No recorded camera data
+== В демо нет данных автокамеры
+
+Retry
+== Повторить

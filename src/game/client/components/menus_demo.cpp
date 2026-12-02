@@ -785,8 +785,8 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	}
 	GameClient()->m_Tooltips.DoToolTip(&s_KeyboardShortcutsButton, &Button, Localize("Toggle keyboard shortcuts"));
 
-	// auto camera button (only available when it is possible to use)
-	if(InGameViewer ? Viewer.CanUseAutoCamera() : GameClient()->m_Camera.CanUseAutoSpecCamera())
+	// Viewer keeps the control visible even when the current record has no camera track.
+	if(InGameViewer || GameClient()->m_Camera.CanUseAutoSpecCamera())
 	{
 		ButtonBar.VSplitRight(Margins, &ButtonBar, nullptr);
 		ButtonBar.VSplitRight(ButtonbarHeight, &ButtonBar, &Button);
@@ -796,7 +796,19 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 		{
 			AutoCamera = !AutoCamera;
 		}
-		GameClient()->m_Tooltips.DoToolTip(&s_AutoCameraButton, &Button, Localize("Toggle auto camera"));
+		GameClient()->m_Tooltips.DoToolTip(&s_AutoCameraButton, &Button,
+			InGameViewer && !Viewer.CanUseAutoCamera() ? Localize("No recorded camera data") : Localize("Toggle auto camera"));
+	}
+	CUIRect RecordsButton{};
+	if(InGameViewer && Viewer.HasArchive())
+	{
+		ButtonBar.VSplitRight(Margins, &ButtonBar, nullptr);
+		ButtonBar.VSplitRight(ButtonbarHeight, &ButtonBar, &Button);
+		RecordsButton = Button;
+		static CButtonContainer s_RecordsButton;
+		if(Ui()->DoButton_FontIcon(&s_RecordsButton, FontIcon::FOLDER_OPEN, Viewer.RecordsOpen(), &Button, BUTTONFLAG_LEFT) && !DemoPopupOpen)
+			Viewer.ToggleRecordsMenu();
+		GameClient()->m_Tooltips.DoToolTip(&s_RecordsButton, &Button, Localize("Recordings"));
 	}
 
 	// demo name
@@ -804,9 +816,10 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer &Player, bool InGame
 	char aBuf[IO_MAX_PATH_LENGTH + 128];
 	if(InGameViewer)
 	{
-		str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Viewer"), GameClient()->Map()->BaseName());
-		if(!DemoPopupOpen)
-			Viewer.RenderArchiveControls(NameBar);
+		Player.GetDemoName(aDemoName, sizeof(aDemoName));
+		str_format(aBuf, sizeof(aBuf), "%s: %s", Localize("Viewer"), Viewer.ReplayName()[0] ? Viewer.ReplayName() : aDemoName);
+		if(!DemoPopupOpen && Viewer.HasArchive())
+			Viewer.RenderRecordsMenu(*Ui()->Screen(), &RecordsButton);
 	}
 	else
 	{

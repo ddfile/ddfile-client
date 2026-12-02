@@ -60,6 +60,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	{
 		char m_aId[SHA256_MAXSTRSIZE] = "";
 		char m_aName[512] = "";
+		char m_aOfficialBlob[97] = "";
 		int m_Camera = -1;
 		int m_Rank = -1;
 		int m_TeamRank = -1;
@@ -80,6 +81,8 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	CFrame m_Current;
 	CFrame m_Previous;
 	std::shared_ptr<IHttpRequest> m_pArchiveRequest;
+	class CUnpackDemoJob;
+	std::shared_ptr<CUnpackDemoJob> m_pUnpackJob;
 	std::array<CArchiveRun, 8> m_aArchiveRuns;
 	std::shared_ptr<IHttpRequest> m_pLoginRequest;
 	std::string m_LoginTicket;
@@ -95,10 +98,13 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int m_SliceBegin = -1;
 	int m_SliceEnd = -1;
 	bool m_ArchiveOpen = false;
-	bool m_ShowPlayerDemos = false;
+	bool m_RecordsOpen = false;
+	bool m_OfficialDownload = false;
 	bool m_AutoCamera = true;
+	int64_t m_OpeningSince = 0;
 	const char *m_pArchiveError = nullptr;
 	char m_aTemporaryDemo[IO_MAX_PATH_LENGTH] = "";
+	char m_aCompressedDemo[IO_MAX_PATH_LENGTH] = "";
 	char m_aTemporaryMap[IO_MAX_PATH_LENGTH] = "";
 	std::optional<vec2> m_ViewerPosition;
 	std::optional<vec2> m_EntryPosition;
@@ -121,10 +127,10 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void UpdateLogin();
 	void CancelLogin();
 	void AddArchiveAuthorization(IHttpRequest &Request);
-	void RenderPlayerDemos(CUIRect Screen);
 	int ReadArchiveResponse(const IHttpRequest &Request);
-	void StartDownload(int RunIndex);
+	void StartDownload(int RunIndex, bool TryOfficial = true);
 	void UpdateArchive();
+	void FinishDownload(int Status, bool Ready);
 	void StopPlayback();
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
@@ -149,9 +155,16 @@ public:
 	CDDFileViewer();
 	~CDDFileViewer() override;
 	int Sizeof() const override { return sizeof(*this); }
-	bool Active() const { return m_pPlayer != nullptr || m_ArchiveOpen; }
+	bool Active() const { return PlaybackVisible() || (m_ArchiveOpen && m_RecordsOpen); }
+	bool PlaybackVisible() const { return m_pPlayer && !m_EntryPosition; }
+	bool Opening() const { return m_ArchiveOpen && !Active() && !m_pArchiveError; }
+	bool ShowOpeningIndicator() const;
+	bool HasArchive() const { return m_ArchiveOpen; }
+	bool RecordsOpen() const { return m_RecordsOpen; }
+	void ToggleRecordsMenu() { m_RecordsOpen = !m_RecordsOpen; }
 	const char *Open(const char *pPath);
-	void RenderArchiveControls(CUIRect &Area);
+	const char *ReplayName() const;
+	void RenderRecordsMenu(CUIRect Screen, const CUIRect *pAnchor = nullptr);
 	bool CanUseAutoCamera() const;
 	bool &AutoCamera() { return m_AutoCamera; }
 	int &SliceBegin() { return m_SliceBegin; }

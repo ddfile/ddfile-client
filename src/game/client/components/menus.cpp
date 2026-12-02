@@ -665,9 +665,13 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 				Box.VSplitRight(10.0f, &Box, nullptr);
 				Box.VSplitRight(33.0f, &Box, &Button);
 				static CButtonContainer s_ViewerButton;
-				if(DoButton_MenuTab(&s_ViewerButton, FontIcon::PLAY, 0, &Button, IGraphics::CORNER_T, &m_aAnimatorsSmallPage[SMALL_TAB_VIEWER]))
+				auto &Viewer = GameClient()->m_DDFileViewer;
+				const ColorRGBA LoadingColor(0.93f, 0.53f, 0.18f, 0.28f);
+				if(DoButton_MenuTab(&s_ViewerButton, FontIcon::PLAY, 0, &Button, IGraphics::CORNER_T,
+					   &m_aAnimatorsSmallPage[SMALL_TAB_VIEWER], Viewer.ShowOpeningIndicator() ? &LoadingColor : nullptr) &&
+					!Viewer.Opening())
 				{
-					if(const char *pError = GameClient()->m_DDFileViewer.Open(g_Config.m_DdfileViewerDemo))
+					if(const char *pError = Viewer.Open(g_Config.m_DdfileViewerDemo))
 						PopupWarning(Localize("Viewer"), pError, Localize("Ok"), 0s);
 				}
 				GameClient()->m_Tooltips.DoToolTip(&s_ViewerButton, &Button, Localize("Viewer"));

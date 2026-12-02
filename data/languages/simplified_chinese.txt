@@ -2747,3 +2747,12 @@ Update ready
 
 Refresh project access in your DDFile account, then sign in again.
 == 请在 DDFile 账户中刷新项目权限，然后重新登录。
+
+Recordings
+== 录像
+
+No recorded camera data
+== 录像中没有自动镜头数据
+
+Retry
+== 重试

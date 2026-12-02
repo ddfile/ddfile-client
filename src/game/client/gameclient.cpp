@@ -888,15 +888,19 @@ void CGameClient::OnRender()
 	UpdateSpectatorCursor();
 
 	// render all systems
-	if(m_DDFileViewer.Active())
+	if(m_DDFileViewer.PlaybackVisible())
 	{
 		m_Effects.OnRender();
 		m_Particles.OnRender();
 		m_DDFileViewer.OnRender();
 	}
 	else
+	{
 		for(auto &pComponent : m_vpAll)
-			pComponent->OnRender();
+			if(pComponent != &m_DDFileViewer)
+				pComponent->OnRender();
+		m_DDFileViewer.OnRender();
+	}
 
 	// clear all events/input for this frame
 	Input()->Clear();
