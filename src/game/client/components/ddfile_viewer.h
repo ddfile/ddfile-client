@@ -89,6 +89,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		int m_Index = -1;
 		int m_Source = 0;
 		bool m_TeamBoard = false;
+		bool m_DDNetPlayerDemos = false;
 	};
 
 	struct CReplayEvent
@@ -289,7 +290,7 @@ public:
 	bool UsingDDFile() const { return DisplayedArchive().m_Source == 1; }
 	bool CanSwitchArchive() const { return m_ArchiveOpen && (!UsingDDFile() || !m_DDNetHasNoReplay); }
 	void SwitchArchive();
-	void FormatCurrentBoard(char *pBuffer, int BufferSize, int Position, int Count) const;
+	void FormatCurrentBoard(char *pBuffer, int BufferSize) const;
 	bool CanSwitchBoard() const { return OtherBoardRun() >= 0; }
 	void SwitchBoard();
 	int ReplaySeries(int &Position) const;
