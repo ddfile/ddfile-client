@@ -536,14 +536,13 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType, bool Us
 	{
 		if(Anchor)
 			log_info("ddfile/viewer", "position search skipped: %s", str_comp(Header.m_aType, "server") == 0 && Camera < 0 ? "no recorded player" : "different map section");
-		return ActivateReplay(std::move(pPlayer), std::move(pReplayMap), StorageType, std::nullopt);
+		return ActivateReplay(std::move(pPlayer), std::move(pReplayMap), std::nullopt);
 	}
 
 	m_SeekAnchor = Anchor;
 	m_SeekRegion.Build(From, To, Anchor->m_Position);
 	m_pPendingPlayer = std::move(pPlayer);
 	m_pPendingReplayMap = std::move(pReplayMap);
-	m_PendingStorageType = StorageType;
 	m_PositionDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
 	m_BestPositionTick = m_BestPositionCheckpoint = m_SeekCheckpoint = -1;
 	m_BestPositionSteps = CSeekRegion::MAX_STEPS + 1;
@@ -558,7 +557,7 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType, bool Us
 	return Localize("The demo contains no playable frames.");
 }
 
-const char *CDDFileViewer::ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, int StorageType, std::optional<int> Tick)
+const char *CDDFileViewer::ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, std::optional<int> Tick)
 {
 	const int PreviousCheckpoint = m_ReplayCheckpoint;
 	auto PreviousFrame = std::exchange(m_Previous, CFrame{});
@@ -588,7 +587,6 @@ const char *CDDFileViewer::ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, 
 		m_pPlayer->Stop();
 	}
 	m_pPlayer = std::move(pPlayer);
-	m_ReplayStorageType = StorageType;
 	m_SliceBegin = m_SliceEnd = -1;
 	ReleaseReplayMap(pPreviousReplayMap);
 	m_ArchiveBehindPicker.reset();
@@ -1068,11 +1066,10 @@ bool CDDFileViewer::ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void
 #if defined(CONF_VIDEORECORDER)
 const char *CDDFileViewer::RenderCut(const char *pCutPath, const char *pVideoName, int SpeedIndex, bool StartPaused)
 {
-	if(!CanExport() || IVideo::Current())
+	if(!CanExport() || IVideo::Current() || m_VideoReturn)
 		return Localize("Could not start video rendering.");
-	const auto *pInfo = m_pPlayer->BaseInfo();
-	m_VideoReturn = CVideoReturn{m_pPlayer->Filename(), m_ReplayStorageType, pInfo->m_CurrentTick, pInfo->m_Speed,
-		pInfo->m_Paused, m_SliceBegin, m_SliceEnd};
+	m_VideoReturn = CVideoReturn{std::move(m_pPlayer), std::move(m_pReplayMap), std::move(m_Current),
+		std::move(m_Previous), m_ReplayCheckpoint, m_SliceBegin, m_SliceEnd};
 	ResetPlayback();
 	if(const char *pError = PlayLocal(pCutPath, IStorage::TYPE_SAVE, true))
 	{
@@ -1096,26 +1093,17 @@ const char *CDDFileViewer::RenderCut(const char *pCutPath, const char *pVideoNam
 
 void CDDFileViewer::RestoreAfterVideo()
 {
-	const auto Saved = std::exchange(m_VideoReturn, std::nullopt);
+	auto Saved = std::exchange(m_VideoReturn, std::nullopt);
 	ResetPlayback();
-	if(const char *pError = PlayLocal(Saved->m_Path.c_str(), Saved->m_StorageType))
-	{
-		Close();
-		GameClient()->m_Menus.PopupWarning(Localize("Viewer", "DDFile"), pError, Localize("Ok"), std::chrono::nanoseconds::zero());
-		return;
-	}
-	m_Current = {};
-	m_Previous = {};
-	if(!m_pPlayer->SetPos(Saved->m_Tick))
-	{
-		Close();
-		return;
-	}
-	m_pPlayer->SetSpeed(Saved->m_Speed);
-	if(Saved->m_Paused)
-		m_pPlayer->Pause();
+	m_pPlayer = std::move(Saved->m_pPlayer);
+	m_pReplayMap = std::move(Saved->m_pReplayMap);
+	m_Current = std::move(Saved->m_Current);
+	m_Previous = std::move(Saved->m_Previous);
+	m_ReplayCheckpoint = Saved->m_Checkpoint;
 	m_SliceBegin = Saved->m_SliceBegin;
 	m_SliceEnd = Saved->m_SliceEnd;
+	m_pPlayer->RefreshPlaybackClock();
+	GameClient()->m_Sounds.SetViewerAudioActive(true);
 }
 #endif
 
@@ -1303,15 +1291,20 @@ void CDDFileViewer::Close()
 	CancelArchiveRequest();
 	CancelLogin();
 	ResetPlayback();
+#if defined(CONF_VIDEORECORDER)
+	if(m_VideoReturn)
+	{
+		m_VideoReturn->m_pPlayer->Stop();
+		ReleaseReplayMap(m_VideoReturn->m_pReplayMap);
+		m_VideoReturn.reset();
+	}
+#endif
 	if(m_aPlayingDemo[0])
 	{
 		Storage()->RemoveFile(m_aPlayingDemo, IStorage::TYPE_SAVE);
 		m_aPlayingDemo[0] = '\0';
 	}
 	m_ArchiveBehindPicker.reset();
-#if defined(CONF_VIDEORECORDER)
-	m_VideoReturn.reset();
-#endif
 	GameClient()->m_Menus.CloseViewerCutPopup();
 	m_ArchiveOpen = false;
 	m_Archive.m_Count = 0;
@@ -1874,7 +1867,7 @@ void CDDFileViewer::FindStartPosition()
 		const int LeadIn = m_ArchiveBehindPicker ? 0 : SERVER_TICK_SPEED;
 		const int WantedTick = m_BestPositionTick >= 0 ? std::max(FirstTick, m_BestPositionTick - LeadIn) : FirstTick;
 		m_SeekAnchor.reset();
-		const char *pError = ActivateReplay(std::move(pPlayer), std::move(m_pPendingReplayMap), m_PendingStorageType, WantedTick);
+		const char *pError = ActivateReplay(std::move(pPlayer), std::move(m_pPendingReplayMap), WantedTick);
 		if(pError)
 		{
 			if(m_ArchiveOpen)
