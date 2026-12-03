@@ -2690,31 +2690,13 @@ FPM
 Spree
 == 
 
-Best
-==
-
 # DDFile Viewer controls
-
-Switch to DDNet
-== Ŝanĝi al DDNet
-
-Switch to DDFile
-== Ŝanĝi al DDFile
-
-Next demo
-== Sekva demo
-
-Switch between Rank and TeamRank
-== Ŝanĝi inter Rank kaj TeamRank
 
 Sign in
 == Ensaluti
 
 Return
 == Reiri
-
-Choose demo
-== Elekti demonstraĵon
 
 Sign in to DDFile to watch player demos.
 == Ensalutu en DDFile por spekti demonstraĵojn de ludantoj.

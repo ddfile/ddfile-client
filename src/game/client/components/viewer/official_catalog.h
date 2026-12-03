@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
+class IEngine;
 class IHttp;
 class IHttpRequest;
 
@@ -28,11 +29,11 @@ public:
 	};
 
 	void Refresh(IHttp &Http);
-	void Update();
-	bool Loading() const { return m_pRequest != nullptr; }
+	void Update(IEngine &Engine);
+	bool Loading() const { return m_pRequest || m_pParseJob; }
 	bool Available() const { return !m_Runs.empty(); }
 	bool HasMap(const char *pMap) const;
-	std::vector<CRecording> ReadRuns(const char *pMap, const IHttpRequest &RankRequest, int LimitPerBoard) const;
+	std::optional<std::vector<CRecording>> ReadRuns(const char *pMap, const IHttpRequest &RankRequest, int LimitPerBoard) const;
 	static std::shared_ptr<IHttpRequest> RequestRanks(const char *pMap);
 	static constexpr const char *DEMO_URL = "https://ddnet.org/watch/demos/";
 
@@ -50,8 +51,12 @@ private:
 
 	static int RankIn(const CRun &Run, const json_value &MapRanks);
 
-	std::unordered_map<std::string, std::vector<CRun>> m_Runs;
+	using CMapRuns = std::unordered_map<std::string, std::vector<CRun>>;
+	class CParseJob;
+
+	CMapRuns m_Runs;
 	std::shared_ptr<IHttpRequest> m_pRequest;
+	std::shared_ptr<CParseJob> m_pParseJob;
 	std::optional<int64_t> m_LastModified;
 	std::chrono::steady_clock::time_point m_NextRefresh{};
 };

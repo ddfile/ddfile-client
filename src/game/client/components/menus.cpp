@@ -671,7 +671,7 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 					   &m_aAnimatorsSmallPage[SMALL_TAB_VIEWER], Viewer.ShowOpeningIndicator() ? &LoadingColor : nullptr) &&
 					!Viewer.Opening())
 				{
-					if(const char *pError = Viewer.Open(g_Config.m_DdfileViewerDemo))
+					if(const char *pError = Viewer.Open())
 						PopupWarning(Localize("Viewer", "DDFile"), pError, Localize("Ok"), 0s);
 				}
 				GameClient()->m_Tooltips.DoToolTip(&s_ViewerButton, &Button, Localize("Viewer", "DDFile"));

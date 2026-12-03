@@ -2690,31 +2690,13 @@ Interact
 Always predict frozen players
 == 
 
-No country flags match your filter criteria
-==
-
 # DDFile Viewer controls
-
-Switch to DDNet
-== 切換至 DDNet
-
-Switch to DDFile
-== 切換至 DDFile
-
-Next demo
-== 下一段錄影
-
-Switch between Rank and TeamRank
-== 在 Rank 與 TeamRank 之間切換
 
 Sign in
 == 登入
 
 Return
 == 返回
-
-Choose demo
-== 選擇錄影
 
 Sign in to DDFile to watch player demos.
 == 登入 DDFile 以觀看玩家錄影。

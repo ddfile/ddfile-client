@@ -12,7 +12,6 @@
 #endif
 
 // client
-MACRO_CONFIG_STR(DdfileViewerDemo, ddfile_viewer_demo, 512, "", CFGFLAG_CLIENT, "Local demo to open with the DDFile Viewer prototype")
 MACRO_CONFIG_INT(ClPredict, cl_predict, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Predict client movements")
 MACRO_CONFIG_INT(ClPredictDummy, cl_predict_dummy, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Predict dummy movements")
 MACRO_CONFIG_INT(ClPredictEvents, cl_predict_events, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Predict events (sounds, particles)")

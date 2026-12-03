@@ -2690,31 +2690,13 @@ Mute
 Unmute emoticons
 == 
 
-Mute emoticons
-==
-
 # DDFile Viewer controls
-
-Switch to DDNet
-== Treci la DDNet
-
-Switch to DDFile
-== Treci la DDFile
-
-Next demo
-== Următorul demo
-
-Switch between Rank and TeamRank
-== Comută între Rank și TeamRank
 
 Sign in
 == Autentificare
 
 Return
 == Înapoi
-
-Choose demo
-== Alege o înregistrare
 
 Sign in to DDFile to watch player demos.
 == Autentifică-te în DDFile pentru a vedea înregistrările jucătorilor.

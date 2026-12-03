@@ -192,7 +192,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void RestoreAfterVideo();
 #endif
 
-	const char *PlayLocal(const char *pPath, int StorageType, bool UseVideo = false, const std::optional<CReplayAnchor> &Anchor = std::nullopt);
+	const char *PlayLocal(const char *pPath, bool UseVideo, const std::optional<CReplayAnchor> &Anchor = std::nullopt);
 	const char *ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, std::optional<int> Tick);
 	void ClearPendingReplay();
 	void CompleteArchivePlayback();
@@ -227,7 +227,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	static CBoardRuns BoardRuns(const CArchiveSelection &Archive, bool Team);
 	int OtherBoardRun() const;
 	int ReadDDFileRuns(const IHttpRequest &Request);
-	int ReadOfficialRuns(const IHttpRequest &Request);
+	std::optional<int> ReadOfficialRuns(const IHttpRequest &Request);
 	void StartDownload(int RunIndex);
 	void UpdateArchive();
 	void FinishDownload(int Status, bool Ready);
@@ -267,7 +267,6 @@ public:
 	bool Opening() const { return (m_ArchiveOpen || m_pPendingPlayer) && !Active(); }
 	bool ShowOpeningIndicator() const;
 	bool ShowViewerButton();
-	bool HasArchive() const { return m_ArchiveOpen; }
 	bool ControlsVisible() const { return m_ControlsVisible; }
 	bool ReplaySelectorOpen() const { return m_ReplaySelectorKey != KEY_UNKNOWN; }
 	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
@@ -280,13 +279,12 @@ public:
 	void SwitchBoard();
 	int ReplaySeries(int &Position) const;
 	void SwitchRun();
-	const char *Open(const char *pPath);
+	const char *Open();
 	const char *ReplayName() const;
 	bool CanUseAutoCamera() const;
 	bool &AutoCamera() { return m_AutoCamera; }
 	int &SliceBegin() { return m_SliceBegin; }
 	int &SliceEnd() { return m_SliceEnd; }
-	bool CanExport() const { return m_pPlayer != nullptr; }
 	bool ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void *pUser);
 #if defined(CONF_VIDEORECORDER)
 	bool RenderingVideo() const { return m_VideoReturn.has_value(); }

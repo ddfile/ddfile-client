@@ -2690,31 +2690,13 @@ Mute
 Unmute emoticons
 == 
 
-Mute emoticons
-==
-
 # DDFile Viewer controls
-
-Switch to DDNet
-== Byt till DDNet
-
-Switch to DDFile
-== Byt till DDFile
-
-Next demo
-== Nästa demo
-
-Switch between Rank and TeamRank
-== Växla mellan Rank och TeamRank
 
 Sign in
 == Logga in
 
 Return
 == Tillbaka
-
-Choose demo
-== Välj demo
 
 Sign in to DDFile to watch player demos.
 == Logga in på DDFile för att se spelarnas demon.

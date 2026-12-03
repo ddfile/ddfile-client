@@ -189,10 +189,10 @@ void CGameClient::OnConsoleInit()
 					      &m_MenuBackground});
 
 	// build the input stack
-	m_vpInput.insert(m_vpInput.end(), {&m_DDFileViewer,
-						  &m_KeyBinder, // this will take over all input when we want to bind a key
+	m_vpInput.insert(m_vpInput.end(), {&m_KeyBinder, // this will take over all input when we want to bind a key
 						  &m_Binds.m_SpecialBinds,
 						  &m_GameConsole,
+						  &m_DDFileViewer,
 						  &m_Chat, // chat has higher prio, due to that you can quit it by pressing esc
 						  &m_Scoreboard,
 						  &m_Motd, // for pressing esc to remove it
@@ -888,19 +888,21 @@ void CGameClient::OnRender()
 	UpdateSpectatorCursor();
 
 	// render all systems
+	const bool ViewerActive = m_DDFileViewer.Active();
 	if(m_DDFileViewer.PlaybackVisible())
 	{
 		m_Effects.OnRender();
 		m_Particles.OnRender();
-		m_DDFileViewer.OnRender();
 	}
 	else
 	{
 		for(auto &pComponent : m_vpAll)
-			if(pComponent != &m_DDFileViewer)
+			if(pComponent != &m_DDFileViewer && (!ViewerActive || pComponent != &m_GameConsole))
 				pComponent->OnRender();
-		m_DDFileViewer.OnRender();
 	}
+	m_DDFileViewer.OnRender();
+	if(ViewerActive)
+		m_GameConsole.OnRender();
 
 	// clear all events/input for this frame
 	Input()->Clear();
