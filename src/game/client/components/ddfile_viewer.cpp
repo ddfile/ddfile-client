@@ -1420,10 +1420,12 @@ bool CDDFileViewer::HandleReplaySpectating(const IInput::CEvent &Event)
 			m_ReplaySelectorKey = KEY_UNKNOWN;
 		else if(Event.m_Flags & IInput::FLAG_RELEASE && Event.m_Key == m_ReplaySelectorKey)
 		{
-			if(m_ReplaySelectorHover != NO_REPLAY_SELECTION)
+			if(m_ReplaySelectorHover >= 0)
 				m_ReplaySpectatorId = m_ReplaySelectorHover;
 			m_ReplaySelectorKey = KEY_UNKNOWN;
 		}
+		else if(Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_MOUSE_1 && m_ReplaySelectorHover >= 0)
+			m_ReplaySpectatorId = m_ReplaySelectorHover;
 		return true;
 	}
 
@@ -1439,8 +1441,10 @@ bool CDDFileViewer::HandleReplaySpectating(const IInput::CEvent &Event)
 		pBind = Binds.Get(Event.m_Key, KeyModifier::NONE);
 	if(str_comp(pBind, "+spectate") == 0 || str_comp(pBind, "toggle_scoreboard_cursor; +spectate") == 0)
 	{
+		if(ControlsVisible())
+			return false;
 		m_ReplaySelectorKey = Event.m_Key;
-		m_ReplaySelectorHover = NO_REPLAY_SELECTION;
+		m_ReplaySelectorHover = -1;
 		Ui()->SetActiveItem(nullptr);
 		return true;
 	}
@@ -1513,7 +1517,10 @@ bool CDDFileViewer::OnCursorMove(float x, float y, IInput::ECursorType CursorTyp
 	if(!Active())
 		return false;
 	Ui()->ConvertMouseMove(&x, &y, CursorType);
-	Ui()->OnCursorMove(x, y);
+	if(ReplaySelectorOpen())
+		m_ReplaySelectorMouse += vec2(x, y);
+	else
+		Ui()->OnCursorMove(x, y);
 	return true;
 }
 
@@ -2081,52 +2088,22 @@ void CDDFileViewer::RenderDemoScene()
 	Graphics()->QuadsSetRotation(0);
 }
 
-void CDDFileViewer::RenderReplaySelector(CUIRect Screen)
+void CDDFileViewer::RenderReplaySelector()
 {
-	std::vector<int> vPlayers{-1};
+	std::array<CSpectator::CReplayPlayer, MAX_CLIENTS> aPlayers = {};
 	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
 	{
-		if(m_Current.m_aCharacters[Id])
-			vPlayers.push_back(Id);
+		if(!m_Current.m_aCharacters[Id])
+			continue;
+		const auto &Appearance = m_Current.m_aAppearance[Id];
+		auto &Player = aPlayers[Id];
+		Player.m_Info.m_ClientId = Id;
+		Player.m_pName = Appearance.m_aName;
+		Player.m_Tee.Apply(GameClient()->m_Skins.Find(Appearance.m_aSkin));
+		Player.m_Tee.ApplyColors(Appearance.m_CustomColors, Appearance.m_BodyColor, Appearance.m_FeetColor);
+		Player.m_Tee.m_Size = 64.0f;
 	}
-	std::sort(vPlayers.begin() + 1, vPlayers.end(), [&](int A, int B) {
-		return str_comp(m_Current.m_aAppearance[A].m_aName, m_Current.m_aAppearance[B].m_aName) < 0;
-	});
-
-	const int Count = vPlayers.size();
-	const int Columns = (Count + 15) / 16;
-	const int Rows = (Count + Columns - 1) / Columns;
-	const float Width = std::min(Screen.w - 24.0f, 155.0f * Columns + 16.0f);
-	constexpr float RowHeight = 23.0f;
-	const float Height = 36.0f + Rows * RowHeight;
-	CUIRect Panel{Screen.x + (Screen.w - Width) / 2.0f, Screen.y + (Screen.h - Height) / 2.0f, Width, Height};
-	Panel.Draw(ColorRGBA(0.10f, 0.11f, 0.13f, 0.97f), IGraphics::CORNER_ALL, 7.0f);
-	Panel.Margin(8.0f, &Panel);
-	CUIRect Title;
-	Panel.HSplitTop(20.0f, &Title, &Panel);
-	Ui()->DoLabel(&Title, Localize("Spectate"), 12.0f, TEXTALIGN_MC);
-	const float ColumnWidth = Panel.w / Columns;
-	m_ReplaySelectorHover = NO_REPLAY_SELECTION;
-	for(int Index = 0; Index < Count; ++Index)
-	{
-		const int Id = vPlayers[Index];
-		CUIRect Row{Panel.x + Index / Rows * ColumnWidth + 2.0f, Panel.y + Index % Rows * RowHeight,
-			ColumnWidth - 4.0f, RowHeight - 2.0f};
-		const bool Hovered = Ui()->MouseHovered(&Row);
-		if(Hovered)
-			m_ReplaySelectorHover = Id;
-		if(Hovered || Id == m_ReplaySpectatorId)
-			Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Hovered ? 0.25f : 0.12f), IGraphics::CORNER_ALL, 4.0f);
-		Row.VMargin(5.0f, &Row);
-		char aId[16];
-		str_format(aId, sizeof(aId), "#%d", Id);
-		const char *pName = Id < 0 ? Localize("Follow") : m_Current.m_aAppearance[Id].m_aName;
-		SLabelProperties Props;
-		Props.m_MaxWidth = Row.w;
-		Props.m_EllipsisAtEnd = true;
-		Props.m_EnableWidthCheck = false;
-		Ui()->DoLabel(&Row, *pName ? pName : aId, 10.0f, TEXTALIGN_ML, Props);
-	}
+	GameClient()->m_Spectator.RenderReplaySelector(aPlayers.data(), ReplayFocus(), m_ReplaySelectorMouse, m_ReplaySelectorHover);
 }
 
 void CDDFileViewer::RenderPlaybackUi()
@@ -2150,9 +2127,12 @@ void CDDFileViewer::RenderPlaybackUi()
 		RenderArchivePicker(Screen);
 	}
 	else if(ReplaySelectorOpen())
-		RenderReplaySelector(Screen);
+	{
+		RenderReplaySelector();
+		Ui()->MapScreen();
+	}
 	Ui()->RenderPopupMenus();
-	if((!PlaybackVisible() || ControlsVisible() || ReplaySelectorOpen())
+	if((!PlaybackVisible() || ControlsVisible())
 #if defined(CONF_VIDEORECORDER)
 		&& !RenderingVideo()
 #endif
