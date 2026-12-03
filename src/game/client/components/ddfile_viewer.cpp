@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <ctime>
+#include <limits>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
@@ -260,6 +261,64 @@ public:
 	}
 };
 
+void CDDFileViewer::CSeekRegion::Build(const CCollision &From, const CCollision &To, vec2 Position)
+{
+	m_aSteps.fill(-1);
+	m_X = static_cast<int>(Position.x / 32.0f) - MAX_STEPS;
+	m_Y = static_cast<int>(Position.y / 32.0f) - MAX_STEPS;
+	if(!From.GameLayer() || !To.GameLayer() || Position.x < 0 || Position.y < 0 ||
+		m_X + MAX_STEPS >= To.GetWidth() || m_Y + MAX_STEPS >= To.GetHeight())
+		return;
+
+	const auto CanCross = [](const CCollision &Collision, int X, int Y) {
+		const int Index = Y * Collision.GetWidth() + X;
+		const int Tile = Collision.GetTileIndex(Index);
+		const int Front = Collision.GetFrontTileIndex(Index);
+		if(Tile == TILE_SOLID || Tile == TILE_NOHOOK || Tile == TILE_DEATH || Front == TILE_DEATH ||
+			Tile == TILE_STOPA || Front == TILE_STOPA)
+			return false;
+		const auto *pTele = Collision.TeleLayer();
+		const int Tele = pTele ? pTele[Index].m_Type : TILE_AIR;
+		return Tele != TILE_TELEIN && Tele != TILE_TELEINEVIL && Tele != TILE_TELECHECKIN && Tele != TILE_TELECHECKINEVIL;
+	};
+	const int Start = MAX_STEPS * SIDE + MAX_STEPS;
+	std::array<int, SIDE * SIDE> aQueue;
+	aQueue[0] = Start;
+	m_aSteps[Start] = 0;
+	int End = 1;
+	constexpr ivec2 aDirections[] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+	for(int Begin = 0; Begin < End; ++Begin)
+	{
+		const int Index = aQueue[Begin];
+		const int Steps = m_aSteps[Index] + 1;
+		if(Steps > MAX_STEPS)
+			break;
+		for(const auto &Direction : aDirections)
+		{
+			const int Col = Index % SIDE + Direction.x;
+			const int Row = Index / SIDE + Direction.y;
+			const int X = m_X + Col;
+			const int Y = m_Y + Row;
+			if(Col < 0 || Col >= SIDE || Row < 0 || Row >= SIDE ||
+				X < 0 || X >= To.GetWidth() || Y < 0 || Y >= To.GetHeight())
+				continue;
+			const int Next = Row * SIDE + Col;
+			if(m_aSteps[Next] >= 0 || !CanCross(To, X, Y) || (&From != &To && !CanCross(From, X, Y)))
+				continue;
+			m_aSteps[Next] = Steps;
+			aQueue[End++] = Next;
+		}
+	}
+}
+
+int CDDFileViewer::CSeekRegion::Steps(vec2 Position) const
+{
+	const int Col = static_cast<int>(Position.x / 32.0f) - m_X;
+	const int Row = static_cast<int>(Position.y / 32.0f) - m_Y;
+	return Position.x >= 0 && Position.y >= 0 && Col >= 0 && Col < SIDE && Row >= 0 && Row < SIDE ?
+		m_aSteps[Row * SIDE + Col] : -1;
+}
+
 struct CDDFileViewer::CReplayMap
 {
 	char m_aPath[IO_MAX_PATH_LENGTH];
@@ -481,12 +540,15 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, int StorageType, bool Us
 	}
 
 	m_SeekAnchor = Anchor;
+	m_SeekRegion.Build(From, To, Anchor->m_Position);
 	m_pPendingPlayer = std::move(pPlayer);
 	m_pPendingReplayMap = std::move(pReplayMap);
 	m_PendingStorageType = StorageType;
 	m_PositionDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
 	m_BestPositionTick = m_BestPositionCheckpoint = m_SeekCheckpoint = -1;
-	m_BestPositionDistance = MAX_POSITION_DISTANCE * MAX_POSITION_DISTANCE;
+	m_BestPositionSteps = CSeekRegion::MAX_STEPS + 1;
+	m_BestPositionDistance = std::numeric_limits<float>::infinity();
+	m_PositionSamples = 0;
 	m_PreviousSeekPosition.reset();
 	m_pPendingPlayer->SetListener(this);
 	m_pPendingPlayer->Play();
@@ -1777,14 +1839,20 @@ void CDDFileViewer::ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick)
 		const vec2 Position(Character.m_X, Character.m_Y);
 		m_SeekCheckpoint = CheckpointAt(Collision, Position, m_SeekCheckpoint, m_PreviousSeekPosition);
 		m_PreviousSeekPosition = Position;
+		++m_PositionSamples;
+		const int Steps = m_SeekRegion.Steps(Position);
+		if(Steps < 0)
+			return;
 		const float Distance = length_squared(Position - m_SeekAnchor->m_Position);
 		const int WantedCheckpoint = m_SeekAnchor->m_Checkpoint;
-		const bool MatchesCheckpoint = WantedCheckpoint >= 0 && m_SeekCheckpoint == WantedCheckpoint;
-		const bool BestMatchesCheckpoint = WantedCheckpoint >= 0 && m_BestPositionCheckpoint == WantedCheckpoint;
-		if(Distance < MAX_POSITION_DISTANCE * MAX_POSITION_DISTANCE &&
-			(MatchesCheckpoint != BestMatchesCheckpoint ? MatchesCheckpoint : Distance < m_BestPositionDistance))
+		const auto Quality = [WantedCheckpoint](int Steps, float Distance, int Checkpoint) {
+			const bool Near = Steps <= 6 && Distance < MAX_POSITION_DISTANCE * MAX_POSITION_DISTANCE;
+			return std::tuple(!Near, WantedCheckpoint >= 0 && WantedCheckpoint != Checkpoint, Near ? 0 : Steps, Distance);
+		};
+		if(Quality(Steps, Distance, m_SeekCheckpoint) < Quality(m_BestPositionSteps, m_BestPositionDistance, m_BestPositionCheckpoint))
 		{
 			m_BestPositionDistance = Distance;
+			m_BestPositionSteps = Steps;
 			m_BestPositionTick = Tick;
 			m_BestPositionCheckpoint = m_SeekCheckpoint;
 		}
@@ -1801,7 +1869,8 @@ void CDDFileViewer::FindStartPosition()
 	{
 		const bool Perfect = m_BestPositionDistance == 0.0f &&
 			(m_SeekAnchor->m_Checkpoint < 0 || m_BestPositionCheckpoint == m_SeekAnchor->m_Checkpoint);
-		if(!Perfect && Clock::now() < m_PositionDeadline && m_pPendingPlayer->ReadNextTick())
+		const bool TimedOut = Clock::now() >= m_PositionDeadline;
+		if(!Perfect && !TimedOut && m_pPendingPlayer->ReadNextTick())
 			continue;
 		auto pPlayer = std::move(m_pPendingPlayer);
 		const int FirstTick = pPlayer->BaseInfo()->m_FirstTick;
@@ -1821,7 +1890,10 @@ void CDDFileViewer::FindStartPosition()
 			return;
 		}
 		m_ReplayCheckpoint = m_BestPositionCheckpoint;
-		log_info("ddfile/viewer", "position search finished: matched=%d, start offset=%d ticks", m_BestPositionTick >= 0, WantedTick - FirstTick);
+		const bool Matched = m_BestPositionTick >= 0;
+		log_info("ddfile/viewer", "position search finished: matched=%d, start offset=%d ticks, distance=%.1f, path=%d tiles, samples=%d, timeout=%d",
+			Matched, WantedTick - FirstTick, Matched ? std::sqrt(m_BestPositionDistance) : -1.0f,
+			Matched ? m_BestPositionSteps : -1, m_PositionSamples, TimedOut);
 		if(m_ArchiveOpen)
 			CompleteArchivePlayback();
 		return;
