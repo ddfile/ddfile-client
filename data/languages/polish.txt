@@ -2721,31 +2721,13 @@ Join
 not bound
 == 
 
-Show cursor
-==
-
 # DDFile Viewer
-
-Switch to DDNet
-== Przełącz na DDNet
-
-Switch to DDFile
-== Przełącz na DDFile
-
-Next demo
-== Następne demo
-
-Switch between Rank and TeamRank
-== Przełącz między Rank i TeamRank
 
 Sign in
 == Zaloguj się
 
 Return
 == Wróć
-
-Choose demo
-== Wybierz demo
 
 Sign in to DDFile to watch player demos.
 == Zaloguj się do DDFile, aby oglądać dema graczy.

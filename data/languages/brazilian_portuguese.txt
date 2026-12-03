@@ -2726,26 +2726,11 @@ Show cursor
 
 # DDFile Viewer
 
-Switch to DDNet
-== Mudar para DDNet
-
-Switch to DDFile
-== Mudar para DDFile
-
-Next demo
-== Próxima demo
-
-Switch between Rank and TeamRank
-== Alternar entre Rank e TeamRank
-
 Sign in
 == Entrar
 
 Return
 == Voltar
-
-Choose demo
-== Escolher demo
 
 Sign in to DDFile to watch player demos.
 == Entre no DDFile para assistir aos demos dos jogadores.

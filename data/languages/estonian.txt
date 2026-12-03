@@ -2721,31 +2721,13 @@ Active: Fire
 Active: Hook
 == 
 
-https://wiki.ddnet.org/wiki/Mapping
-==
-
 # DDFile Viewer
-
-Switch to DDNet
-== Lülitu DDNet peale
-
-Switch to DDFile
-== Lülitu DDFile peale
-
-Next demo
-== Järgmine demo
-
-Switch between Rank and TeamRank
-== Vaheta Ranki ja TeamRanki vahel
 
 Sign in
 == Logi sisse
 
 Return
 == Tagasi
-
-Choose demo
-== Vali demo
 
 Sign in to DDFile to watch player demos.
 == Mängijate demode vaatamiseks logi DDFile'i sisse.

@@ -2789,21 +2789,6 @@ No recorded camera data
 Retry
 == Повторить
 
-Choose demo
-== Выбрать демо
-
-Switch to DDNet
-== Переключиться на DDNet
-
-Switch to DDFile
-== Переключиться на DDFile
-
-Next demo
-== Следующее демо
-
-Switch between Rank and TeamRank
-== Переключиться между Rank и TeamRank
-
 Sign in
 == Войти
 

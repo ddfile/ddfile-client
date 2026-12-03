@@ -2721,31 +2721,13 @@ Mute
 Unmute emoticons
 == 
 
-Mute emoticons
-==
-
 # DDFile Viewer
-
-Switch to DDNet
-== Skift til DDNet
-
-Switch to DDFile
-== Skift til DDFile
-
-Next demo
-== Næste demo
-
-Switch between Rank and TeamRank
-== Skift mellem Rank og TeamRank
 
 Sign in
 == Log ind
 
 Return
 == Tilbage
-
-Choose demo
-== Vælg demo
 
 Sign in to DDFile to watch player demos.
 == Log ind på DDFile for at se spillernes demoer.
