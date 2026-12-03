@@ -4,6 +4,8 @@
 #include "viewer/official_catalog.h"
 
 #include <base/vmath.h>
+
+#include <engine/keys.h>
 #include <base/hash.h>
 
 #include <engine/shared/demo.h>
@@ -38,6 +40,8 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 
 	struct CAppearance
 	{
+		char m_aName[MAX_NAME_LENGTH] = "";
+		char m_aClan[MAX_CLAN_LENGTH] = "";
 		char m_aSkin[MAX_SKIN_LENGTH] = "default";
 		bool m_CustomColors = false;
 		int m_BodyColor = 0;
@@ -231,6 +235,12 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
 	int ReplayFocus() const;
+	static constexpr int NO_REPLAY_SELECTION = -2;
+	int m_ReplaySpectatorId = -1;
+	int m_ReplaySelectorKey = KEY_UNKNOWN;
+	int m_ReplaySelectorHover = NO_REPLAY_SELECTION;
+	bool HandleReplaySpectating(const IInput::CEvent &Event);
+	void RenderReplaySelector(CUIRect Screen);
 	void FindStartPosition();
 	void ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick);
 	void RenderDemoScene();
@@ -259,6 +269,7 @@ public:
 	bool ShowViewerButton();
 	bool HasArchive() const { return m_ArchiveOpen; }
 	bool ControlsVisible() const { return m_ControlsVisible; }
+	bool ReplaySelectorOpen() const { return m_ReplaySelectorKey != KEY_UNKNOWN; }
 	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
 	bool ShowWaitingControls() const { return m_ArchivePickerOpen && m_Archive.m_Source == 1 && m_DDFileAvailable && !m_pPlayer; }
 	bool UsingDDFile() const { return DisplayedArchive().m_Source == 1; }
