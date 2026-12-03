@@ -33,6 +33,7 @@ class CNamePlateData
 public:
 	bool m_Local; // TClient
 	bool m_InGame;
+	bool m_Recorded = false;
 	ColorRGBA m_Color;
 	bool m_ShowName;
 	char m_aName[std::max((size_t)MAX_NAME_LENGTH, (size_t)protocol7::MAX_NAME_ARRAY_SIZE)];
@@ -386,7 +387,7 @@ protected:
 			return false;
 		m_Color = Data.m_Color;
 		// TClient
-		if(g_Config.m_TcWarList)
+		if(!Data.m_Recorded && g_Config.m_TcWarList)
 		{
 			if(This.m_WarList.GetWarData(Data.m_ClientId).m_WarName)
 				m_Color = This.m_WarList.GetNameplateColor(Data.m_ClientId).WithAlpha(Data.m_Color.a);
@@ -396,8 +397,8 @@ protected:
 		// bestclient
 		bool NeedsUpdate = m_FontSize != Data.m_FontSize || str_comp(m_aText, Data.m_aName) != 0;
 		bool UseGradient = false;
-		const bool HasWarColor = g_Config.m_TcWarList && (This.m_WarList.GetWarData(Data.m_ClientId).m_WarName || This.m_WarList.GetWarData(Data.m_ClientId).m_WarClan);
-		if(!HasWarColor && g_Config.m_BcNameplateGradient && (!Data.m_InGame || CBcGradient::AppliesTo(Data.m_ClientId, &This)))
+		const bool HasWarColor = !Data.m_Recorded && g_Config.m_TcWarList && (This.m_WarList.GetWarData(Data.m_ClientId).m_WarName || This.m_WarList.GetWarData(Data.m_ClientId).m_WarClan);
+		if(!Data.m_Recorded && !HasWarColor && g_Config.m_BcNameplateGradient && (!Data.m_InGame || CBcGradient::AppliesTo(Data.m_ClientId, &This)))
 		{
 			UseGradient = true;
 			if(g_Config.m_BcNameplateGradientAnimateSpeed != 0)
@@ -496,13 +497,13 @@ protected:
 			return false;
 		m_Color = Data.m_Color;
 		// TClient
-		if(This.m_WarList.GetWarData(Data.m_ClientId).m_WarClan)
+		if(!Data.m_Recorded && This.m_WarList.GetWarData(Data.m_ClientId).m_WarClan)
 			m_Color = This.m_WarList.GetClanColor(Data.m_ClientId).WithAlpha(Data.m_Color.a);
 		// bestclient
 		bool NeedsUpdate = m_FontSize != Data.m_FontSizeClan || str_comp(m_aText, Data.m_aClan) != 0;
 		bool UseGradient = false;
-		const bool HasWarClanColor = g_Config.m_TcWarList && This.m_WarList.GetWarData(Data.m_ClientId).m_WarClan;
-		if(!HasWarClanColor && g_Config.m_BcNameplateGradientClan && (!Data.m_InGame || CBcGradient::AppliesTo(Data.m_ClientId, &This)))
+		const bool HasWarClanColor = !Data.m_Recorded && g_Config.m_TcWarList && This.m_WarList.GetWarData(Data.m_ClientId).m_WarClan;
+		if(!Data.m_Recorded && !HasWarClanColor && g_Config.m_BcNameplateGradientClan && (!Data.m_InGame || CBcGradient::AppliesTo(Data.m_ClientId, &This)))
 		{
 			UseGradient = true;
 			if(g_Config.m_BcNameplateGradientAnimateSpeed != 0)
@@ -1120,11 +1121,23 @@ private:
 	{
 		m_vpParts.push_back(std::make_unique<PartType>(This, std::forward<ArgsType>(Args)...));
 	}
-	void Init(CGameClient &This)
+	void Init(CGameClient &This, bool Recorded)
 	{
 		if(m_Inited)
 			return;
 		m_Inited = true;
+
+		// Recorded player IDs belong to the demo, so only use parts that have recorded data.
+		if(Recorded && m_vpParts.empty())
+		{
+			AddPart<CNamePlatePartClientId>(This, false);
+			AddPart<CNamePlatePartName>(This);
+			AddPart<CNamePlatePartNewLine>(This);
+			AddPart<CNamePlatePartClan>(This);
+			AddPart<CNamePlatePartNewLine>(This);
+			AddPart<CNamePlatePartClientId>(This, true);
+			return;
+		}
 
 		if(m_vpParts.empty())
 		{
@@ -1185,7 +1198,7 @@ public:
 	}
 	void Update(CGameClient &This, const CNamePlateData &Data)
 	{
-		Init(This);
+		Init(This, Data.m_Recorded);
 		m_InGame = Data.m_InGame;
 		for(auto &Part : m_vpParts)
 			Part->Update(This, Data);
@@ -1260,6 +1273,7 @@ class CNamePlates::CNamePlatesData
 {
 public:
 	CNamePlate m_aNamePlates[MAX_CLIENTS];
+	CNamePlate m_aRecordedNamePlates[MAX_CLIENTS];
 	int m_aLastUpdateTick[MAX_CLIENTS];
 	float m_aLastAlpha[MAX_CLIENTS];
 	int m_InitedThisFrame = 0;
@@ -1520,6 +1534,7 @@ void CNamePlates::RenderRecordedNamePlate(int ClientId, vec2 Position, const cha
 		return;
 	CNamePlateData Data{};
 	Data.m_InGame = true;
+	Data.m_Recorded = true;
 	Data.m_Color = ColorRGBA(1.0f, 1.0f, 1.0f, Alpha);
 	Data.m_ShowName = true;
 	str_copy(Data.m_aName, pName);
@@ -1532,7 +1547,7 @@ void CNamePlates::RenderRecordedNamePlate(int ClientId, vec2 Position, const cha
 	str_copy(Data.m_aClan, pClan);
 	Data.m_FontSizeClan = 18.0f + 20.0f * g_Config.m_ClNamePlatesClanSize / 100.0f;
 
-	CNamePlate &NamePlate = m_pData->m_aNamePlates[ClientId];
+	CNamePlate &NamePlate = m_pData->m_aRecordedNamePlates[ClientId];
 	NamePlate.Update(*GameClient(), Data);
 	NamePlate.Render(*GameClient(), Position - vec2(0.0f, (float)g_Config.m_ClNamePlatesOffset));
 }
@@ -1661,6 +1676,8 @@ void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
 void CNamePlates::ResetNamePlates()
 {
 	for(CNamePlate &NamePlate : m_pData->m_aNamePlates)
+		NamePlate.Reset(*GameClient());
+	for(CNamePlate &NamePlate : m_pData->m_aRecordedNamePlates)
 		NamePlate.Reset(*GameClient());
 	m_pData->ResetState();
 	// bestclient
