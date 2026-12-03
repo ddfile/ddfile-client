@@ -1,6 +1,8 @@
 #ifndef GAME_CLIENT_COMPONENTS_DDFILE_VIEWER_H
 #define GAME_CLIENT_COMPONENTS_DDFILE_VIEWER_H
 
+#include "viewer/official_catalog.h"
+
 #include <base/vmath.h>
 #include <base/hash.h>
 
@@ -62,10 +64,10 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		char m_aId[SHA256_MAXSTRSIZE] = "";
 		char m_aName[512] = "";
 		char m_aOfficialBlob[97] = "";
+		char m_aOfficialRevision[33] = "";
 		int m_Camera = -1;
 		int m_Rank = -1;
 		int m_TeamRank = -1;
-		bool m_Mirrored = true;
 	};
 
 	static constexpr int MAX_ARCHIVE_RUNS = 10;
@@ -109,11 +111,11 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	CFrame m_Current;
 	CFrame m_Previous;
 	std::shared_ptr<IHttpRequest> m_pArchiveRequest;
+	COfficialReplayCatalog m_OfficialCatalog;
 	std::shared_ptr<IHttpRequest> m_pMenuCheckRequest;
 	std::optional<bool> m_MenuHasRecordings;
 	const char *m_pMenuProject = nullptr;
 	int64_t m_MenuCheckExpiry = 0;
-	bool m_CheckingDDFileForMenu = false;
 	class CUnpackDemoJob;
 	std::shared_ptr<CUnpackDemoJob> m_pUnpackJob;
 	CArchiveSelection m_Archive;
@@ -199,8 +201,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void ReleaseReplayMap(std::unique_ptr<CReplayMap> &pMap);
 	void CancelArchiveRequest();
 	const char *ServerProject() const;
-	std::shared_ptr<IHttpRequest> ArchiveListRequest(int Source, const char *pProject, bool Availability);
-	void StartMenuCheck(bool DDFile);
+	std::shared_ptr<IHttpRequest> PlayerDemoListRequest(const char *pProject, bool Availability);
 	void ResetMenuCheck();
 	void FetchArchive();
 	void SelectArchive(int Source);
@@ -223,8 +224,9 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	};
 	static CBoardRuns BoardRuns(const CArchiveSelection &Archive, bool Team);
 	int OtherBoardRun() const;
-	int ReadArchiveResponse(const IHttpRequest &Request);
-	void StartDownload(int RunIndex, bool TryOfficial = true);
+	int ReadDDFileRuns(const IHttpRequest &Request);
+	int ReadOfficialRuns(const IHttpRequest &Request);
+	void StartDownload(int RunIndex);
 	void UpdateArchive();
 	void FinishDownload(int Status, bool Ready);
 	void ResetPlayback();

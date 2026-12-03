@@ -2763,6 +2763,8 @@ if(CLIENT)
     components/statboard.h
     components/touch_controls.cpp
     components/touch_controls.h
+    components/viewer/official_catalog.cpp
+    components/viewer/official_catalog.h
     components/voting.cpp
     components/voting.h
     gameclient.cpp
