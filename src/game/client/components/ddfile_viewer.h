@@ -157,7 +157,6 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::optional<CReplayAnchor> m_SeekAnchor;
 	std::unique_ptr<CDemoPlayer> m_pPendingPlayer;
 	std::unique_ptr<CReplayMap> m_pPendingReplayMap;
-	int m_PendingStorageType = 0;
 	int m_ReplayCheckpoint = -1;
 	int m_SeekCheckpoint = -1;
 	int m_BestPositionCheckpoint = -1;
@@ -174,15 +173,14 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::deque<CReplayEvent> m_QueuedEvents;
 	std::vector<ISound::CVoiceHandle> m_vReplayVoices;
 	std::optional<double> m_LastEffectTick;
-	int m_ReplayStorageType = 0;
 #if defined(CONF_VIDEORECORDER)
 	struct CVideoReturn
 	{
-		std::string m_Path;
-		int m_StorageType;
-		int m_Tick;
-		float m_Speed;
-		bool m_Paused;
+		std::unique_ptr<CDemoPlayer> m_pPlayer;
+		std::unique_ptr<CReplayMap> m_pReplayMap;
+		CFrame m_Current;
+		CFrame m_Previous;
+		int m_Checkpoint;
 		int m_SliceBegin;
 		int m_SliceEnd;
 	};
@@ -191,7 +189,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 #endif
 
 	const char *PlayLocal(const char *pPath, int StorageType, bool UseVideo = false, const std::optional<CReplayAnchor> &Anchor = std::nullopt);
-	const char *ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, int StorageType, std::optional<int> Tick);
+	const char *ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, std::optional<int> Tick);
 	void ClearPendingReplay();
 	void CompleteArchivePlayback();
 	void ShowArchiveError(const char *pError);
