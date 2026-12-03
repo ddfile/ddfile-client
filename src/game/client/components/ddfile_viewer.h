@@ -28,6 +28,7 @@
 
 class IHttpRequest;
 class CUIRect;
+class CCollision;
 
 class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 {
@@ -89,6 +90,17 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		vec2 m_Position;
 		int m_Checkpoint = -1;
 	};
+	struct CSeekRegion
+	{
+		static constexpr int MAX_STEPS = 36;
+		static constexpr int SIDE = 2 * MAX_STEPS + 1;
+		std::array<int8_t, SIDE * SIDE> m_aSteps;
+		int m_X;
+		int m_Y;
+
+		void Build(const CCollision &From, const CCollision &To, vec2 Position);
+		int Steps(vec2 Position) const;
+	};
 
 	CSnapshotDelta m_Delta;
 	CNetObjHandler m_NetObjects;
@@ -149,8 +161,11 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int m_BestPositionCheckpoint = -1;
 	std::optional<vec2> m_PreviousSeekPosition;
 	std::chrono::steady_clock::time_point m_PositionDeadline;
+	CSeekRegion m_SeekRegion;
 	int m_BestPositionTick = -1;
+	int m_BestPositionSteps = CSeekRegion::MAX_STEPS + 1;
 	float m_BestPositionDistance = 0.0f;
+	int m_PositionSamples = 0;
 	bool m_CollectReplayEvents = false;
 	std::unique_ptr<CParticles> m_pReplayParticles;
 	std::unique_ptr<CEffects> m_pReplayEffects;
