@@ -2706,31 +2706,13 @@ Mute
 Unmute emoticons
 == 
 
-Mute emoticons
-==
-
 # DDFile Viewer
-
-Switch to DDNet
-== DDNet mənbəyinə keç
-
-Switch to DDFile
-== DDFile mənbəyinə keç
-
-Next demo
-== Növbəti demo
-
-Switch between Rank and TeamRank
-== Rank və TeamRank arasında keçid et
 
 Sign in
 == Daxil ol
 
 Return
 == Geri
-
-Choose demo
-== Demo seç
 
 Sign in to DDFile to watch player demos.
 == Oyunçuların demolarına baxmaq üçün DDFile hesabına daxil ol.

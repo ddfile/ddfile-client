@@ -2774,21 +2774,6 @@ No recorded camera data
 Retry
 == Erneut versuchen
 
-Choose demo
-== Aufnahme auswählen
-
-Switch to DDNet
-== Zu DDNet wechseln
-
-Switch to DDFile
-== Zu DDFile wechseln
-
-Next demo
-== Nächste Demo
-
-Switch between Rank and TeamRank
-== Zwischen Rank und TeamRank wechseln
-
 Sign in
 == Anmelden
 

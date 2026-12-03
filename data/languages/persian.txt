@@ -2706,31 +2706,13 @@ Unmute emoticons
 Mute emoticons
 == 
 
-https://wiki.ddnet.org/wiki/Mapping
-==
-
 # DDFile Viewer
-
-Switch to DDNet
-== رفتن به DDNet
-
-Switch to DDFile
-== رفتن به DDFile
-
-Next demo
-== دموی بعدی
-
-Switch between Rank and TeamRank
-== جابه‌جایی میان Rank و TeamRank
 
 Sign in
 == ورود
 
 Return
 == بازگشت
-
-Choose demo
-== انتخاب دمو
 
 Sign in to DDFile to watch player demos.
 == برای دیدن دموهای بازیکنان وارد DDFile شوید.

@@ -2706,31 +2706,13 @@ Mute
 Unmute emoticons
 == 
 
-Mute emoticons
-==
-
 # DDFile Viewer
-
-Switch to DDNet
-== Пераключыцца на DDNet
-
-Switch to DDFile
-== Пераключыцца на DDFile
-
-Next demo
-== Наступнае дэмавідэа
-
-Switch between Rank and TeamRank
-== Пераключыцца паміж Rank і TeamRank
 
 Sign in
 == Увайсці
 
 Return
 == Назад
-
-Choose demo
-== Выбраць дэма
 
 Sign in to DDFile to watch player demos.
 == Увайдзіце ў DDFile, каб глядзець дэма гульцоў.

@@ -2706,31 +2706,13 @@ Active: Hook
 Moved ingame
 == 
 
-https://wiki.ddnet.org/wiki/Mapping
-==
-
 # DDFile Viewer
-
-Switch to DDNet
-== Prebaci na DDNet
-
-Switch to DDFile
-== Prebaci na DDFile
-
-Next demo
-== Sljedeći demo
-
-Switch between Rank and TeamRank
-== Prebaci između Rank i TeamRank
 
 Sign in
 == Prijavi se
 
 Return
 == Povratak
-
-Choose demo
-== Odaberi snimak
 
 Sign in to DDFile to watch player demos.
 == Prijavi se na DDFile za gledanje snimaka igrača.

@@ -2711,26 +2711,11 @@ Press '%s' to show cursor.
 
 # DDFile Viewer
 
-Switch to DDNet
-== DDNet kaynağına geç
-
-Switch to DDFile
-== DDFile kaynağına geç
-
-Next demo
-== Sonraki demo
-
-Switch between Rank and TeamRank
-== Rank ile TeamRank arasında geçiş yap
-
 Sign in
 == Oturum aç
 
 Return
 == Geri dön
-
-Choose demo
-== Demo seç
 
 Sign in to DDFile to watch player demos.
 == Oyuncuların demolarını izlemek için DDFile'da oturum aç.

@@ -249,11 +249,11 @@ void CGameClient::OnConsoleInit()
 					      &m_HudEditor}); // bestclient
 
 	// build the input stack
-	m_vpInput.insert(m_vpInput.end(), {&m_DDFileViewer,
-						  &m_KeyBinder, // this will take over all input when we want to bind a key
+	m_vpInput.insert(m_vpInput.end(), {&m_KeyBinder, // this will take over all input when we want to bind a key
 						  &m_HudEditor, // bestclient
 						  &m_Binds.m_SpecialBinds,
 						  &m_GameConsole,
+						  &m_DDFileViewer,
 						  &m_Chat, // chat has higher prio, due to that you can quit it by pressing esc
 						  &m_Scoreboard,
 						  &m_Motd, // for pressing esc to remove it
@@ -1026,6 +1026,7 @@ void CGameClient::OnRender()
 	// bestclient
 
 	// render all systems
+	const bool ViewerActive = m_DDFileViewer.Active();
 	if(m_DDFileViewer.PlaybackVisible())
 	{
 		m_Effects.OnRender();
@@ -1040,7 +1041,7 @@ void CGameClient::OnRender()
 				BestClientProfilerBeginPass();
 			for(auto &pComponent : m_vpAll)
 			{
-				if(pComponent == &m_DDFileViewer)
+				if(pComponent == &m_DDFileViewer || (ViewerActive && pComponent == &m_GameConsole))
 					continue;
 				const int64_t TimeStart = time_get_nanoseconds().count();
 				m_AspectRatio.PrepareComponent(pComponent);
@@ -1067,7 +1068,7 @@ void CGameClient::OnRender()
 		{
 			for(auto &pComponent : m_vpAll)
 			{
-				if(pComponent != &m_DDFileViewer)
+				if(pComponent != &m_DDFileViewer && (!ViewerActive || pComponent != &m_GameConsole))
 				{
 					m_AspectRatio.PrepareComponent(pComponent);
 					pComponent->OnRender();
@@ -1112,6 +1113,11 @@ void CGameClient::OnRender()
 		// bestclient
 	}
 	m_DDFileViewer.OnRender();
+	if(ViewerActive)
+	{
+		m_AspectRatio.PrepareComponent(&m_GameConsole);
+		m_GameConsole.OnRender();
+	}
 
 	// clear all events/input for this frame
 	Input()->Clear();
