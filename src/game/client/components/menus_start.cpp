@@ -51,12 +51,19 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	TextRender()->Text(TextX + PrefixWidth, TitleY, TitleSize, pWordmark, -1.0f);
 
 	constexpr float DotSize = 7.5f;
+	constexpr float DotOutlineSize = 11.5f;
 	const float DotX = TextX + PrefixWidth + TextRender()->TextWidth(TitleSize, "File V\u0131") - TextRender()->TextWidth(TitleSize, "\u0131") * 0.5f;
-	const CUIRect Dot{DotX - DotSize * 0.5f, TitleY + TitleSize * 0.21f - DotSize * 0.5f, DotSize, DotSize};
-	TextRender()->TextColor(0.73f, 0.73f, 0.76f, 1.0f);
+	const CUIRect Dot{DotX - DotOutlineSize * 0.5f, TitleY + TitleSize * 0.21f - DotOutlineSize * 0.5f, DotOutlineSize, DotOutlineSize};
 	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
+	// Use a wider silhouette so the tiny glyph has the same outline as the title.
+	const ColorRGBA OutlineColor = TextRender()->GetTextOutlineColor();
+	TextRender()->TextOutlineColor(0.0f, 0.0f, 0.0f, 0.0f);
+	TextRender()->TextColor(OutlineColor);
+	Ui()->DoLabel(&Dot, FontIcon::PLAY, DotOutlineSize, TEXTALIGN_MC);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
 	Ui()->DoLabel(&Dot, FontIcon::PLAY, DotSize, TEXTALIGN_MC);
+	TextRender()->TextOutlineColor(OutlineColor);
 	TextRender()->SetRenderFlags(0);
 	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 
