@@ -55,6 +55,8 @@ enum ETextRenderFlags
 	TEXT_RENDER_FLAG_NO_AUTOMATIC_QUAD_UPLOAD = 1 << 8,
 	// text is only rendered once and then discarded (a hint for buffer creation)
 	TEXT_RENDER_FLAG_ONE_TIME_USE = 1 << 9,
+	// Add one atlas pixel to the default glyph outline.
+	TEXT_RENDER_FLAG_EXTRA_OUTLINE = 1 << 10,
 };
 
 enum class EFontPreset
