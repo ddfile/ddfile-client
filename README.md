@@ -1,4 +1,4 @@
-# DDFile Client
+# DDFile Viewer
 
 This experimental Viewer build uses DDNet 20.2.1. It lets players test in-game demo playback and helps prepare the Viewer for upstream integration.
 
