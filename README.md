@@ -1,4 +1,4 @@
-# DDFile Client
+# DDFile Viewer
 
 This experimental Viewer build uses BestClient 3.1.1. It lets players test the in-game Viewer while keeping the BestClient demo tools available for ordinary demo playback.
 

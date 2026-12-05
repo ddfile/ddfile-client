@@ -43,7 +43,7 @@ namespace
 #endif
 	constexpr auto MAX_MANIFEST = 8192u;
 	constexpr auto MAX_ARCHIVE = 256 * 1024 * 1024;
-	constexpr auto BUILD_INFO = "BestClient " BESTCLIENT_VERSION " / DDNet " GAME_RELEASE_VERSION;
+	constexpr auto BUILD_INFO = "BestClient " BESTCLIENT_VERSION " / TClient " TCLIENT_VERSION " / DDNet " GAME_RELEASE_VERSION;
 	constexpr auto PUBLIC_KEY =
 		"e47e4ac74e14a6f80cb0da97706274f0d45922f2b6cab1be732fcf0cb918925524"
 		"2f77a1aa9a15b8254a72fff6ffb8aa2e04809fdd5623ea80b34285680cb6cd";
