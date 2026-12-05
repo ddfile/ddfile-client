@@ -10,8 +10,6 @@
 #include <engine/shared/config.h>
 #include <engine/textrender.h>
 
-#include <generated/client_data.h>
-
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
 #include <game/localization.h>
@@ -26,26 +24,26 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
 
 	constexpr float TitleSize = 33.0f;
-	constexpr float LogoWidth = 87.0f;
-	constexpr float LogoGap = 12.0f;
+	constexpr float IconWidth = 28.0f;
+	constexpr float IconGap = 13.0f;
 	const float PrefixWidth = TextRender()->TextWidth(TitleSize, "DD");
-	const float TitleWidth = PrefixWidth + TextRender()->TextWidth(TitleSize, "File Client");
-	const float LogoX = (MainView.w - LogoWidth - LogoGap - TitleWidth) / 2.0f;
-	const float TextX = LogoX + LogoWidth + LogoGap;
-	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
-	Graphics()->QuadsBegin();
-	Graphics()->SetColor(1, 1, 1, 1);
-	// The source icon includes transparent padding around the character.
-	Graphics()->QuadsSetSubset(0.15f, 0.18f, 0.83f, 0.81f);
-	IGraphics::CQuadItem QuadItem(LogoX, 71.0f, LogoWidth, LogoWidth * 0.63f / 0.68f);
-	Graphics()->QuadsDrawTL(&QuadItem, 1);
-	Graphics()->QuadsEnd();
+	const float TitleWidth = PrefixWidth + TextRender()->TextWidth(TitleSize, "File Viewer");
+	const float IconX = MainView.x + (MainView.w - IconWidth - IconGap - TitleWidth) * 0.5f;
+	const float TextX = IconX + IconWidth + IconGap;
+	const CUIRect Icon{IconX, 83.0f, IconWidth, TitleSize};
 	TextRender()->TextColor(1.0f, 0.63f, 0.25f, 1.0f);
+	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
+	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
+	Ui()->DoLabel(&Icon, FontIcon::PLAY, 23.0f, TEXTALIGN_MC);
+	TextRender()->SetRenderFlags(0);
+	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 	TextRender()->Text(TextX, 83.0f, TitleSize, "DD", -1.0f);
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
-	TextRender()->Text(TextX + PrefixWidth, 83.0f, TitleSize, "File Client", -1.0f);
+	TextRender()->Text(TextX + PrefixWidth, 83.0f, TitleSize, "File Viewer", -1.0f);
+	char aBaseVersion[128];
+	str_format(aBaseVersion, sizeof(aBaseVersion), "%s %s", Localize("Based on TClient"), TCLIENT_VERSION);
 	TextRender()->TextColor(0.89f, 0.90f, 0.93f, 1.0f);
-	TextRender()->Text(TextX, 120.0f, 13.0f, Localize("Based on TClient"), -1.0f);
+	TextRender()->Text(TextX, 120.0f, 13.0f, aBaseVersion, -1.0f);
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 
 	const float Rounding = 10.0f;
@@ -162,14 +160,11 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		NewPage = g_Config.m_UiPage >= CMenus::PAGE_INTERNET && g_Config.m_UiPage <= CMenus::PAGE_FAVORITE_COMMUNITY_5 ? g_Config.m_UiPage : CMenus::PAGE_INTERNET;
 	}
 
-	// render version
-	CUIRect CurVersion, ConsoleButton;
-	MainView.HSplitBottom(45.0f, nullptr, &CurVersion);
-	CurVersion.VSplitRight(40.0f, &CurVersion, nullptr);
-	CurVersion.HSplitTop(20.0f, &ConsoleButton, &CurVersion);
-	CurVersion.HSplitTop(5.0f, nullptr, &CurVersion);
+	CUIRect ConsoleButton;
+	MainView.HSplitBottom(45.0f, nullptr, &ConsoleButton);
+	ConsoleButton.VSplitRight(40.0f, &ConsoleButton, nullptr);
+	ConsoleButton.HSplitTop(20.0f, &ConsoleButton, nullptr);
 	ConsoleButton.VSplitRight(40.0f, nullptr, &ConsoleButton);
-	Ui()->DoLabel(&CurVersion, GAME_RELEASE_VERSION, 14.0f, TEXTALIGN_MR);
 
 	CUIRect TClientVersion;
 	MainView.HSplitTop(15.0f, &TClientVersion, &MainView);

@@ -1,6 +1,6 @@
-# DDFile Client
+# DDFile Viewer
 
-DDFile Client is an experimental in-game Viewer available in builds based on DDNet, TClient and BestClient. It gives players a way to test the Viewer and helps prepare it for integration into DDNet-based clients.
+DDFile Viewer is an experimental in-game Viewer available in builds based on DDNet, TClient and BestClient. It gives players a way to test the Viewer and helps prepare it for integration into DDNet-based clients.
 
 The Viewer opens recordings for your current map while you stay connected. It looks for the section near your tee or the player you are spectating. When you change recordings, it looks near the tee in the replay and keeps your pause state and playback speed.
 
