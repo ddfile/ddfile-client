@@ -50,9 +50,9 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 	TextRender()->Text(TextX + PrefixWidth, TitleY, TitleSize, pWordmark, -1.0f);
 
-	constexpr float DotSize = 5.5f;
+	constexpr float DotSize = 7.5f;
 	const float DotX = TextX + PrefixWidth + TextRender()->TextWidth(TitleSize, "File V\u0131") - TextRender()->TextWidth(TitleSize, "\u0131") * 0.5f;
-	const CUIRect Dot{DotX - DotSize * 0.5f, TitleY + TitleSize * 0.30f - DotSize * 0.5f, DotSize, DotSize};
+	const CUIRect Dot{DotX - DotSize * 0.5f, TitleY + TitleSize * 0.21f - DotSize * 0.5f, DotSize, DotSize};
 	TextRender()->TextColor(0.73f, 0.73f, 0.76f, 1.0f);
 	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
