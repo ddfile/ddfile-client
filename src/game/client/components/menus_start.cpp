@@ -12,6 +12,8 @@
 #include <engine/shared/config.h>
 #include <engine/textrender.h>
 
+#include <generated/client_data.h>
+
 // bestclient
 #include <game/client/bc_menu_badges.h>
 #include <game/client/components/bestclient/version.h>
@@ -96,20 +98,38 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	{
 		constexpr float TitleSize = 33.0f;
-		constexpr float IconWidth = 28.0f;
-		constexpr float IconGap = 13.0f;
+		const float TitleY = BlockStartY + 20.0f;
+		constexpr float LogoWidth = 87.0f;
+		constexpr float LogoGap = 12.0f;
+		// The play glyph is the dot of the dotless i in the wordmark.
+		constexpr const char *pWordmark = "File V\u0131ewer";
 		const float PrefixWidth = TextRender()->TextWidth(TitleSize, "DD");
-		const float TitleWidth = PrefixWidth + TextRender()->TextWidth(TitleSize, "File Viewer");
-		const float IconX = MainView.x + (MainView.w - IconWidth - IconGap - TitleWidth) * 0.5f;
-		const float TextX = IconX + IconWidth + IconGap;
-		const CUIRect Icon{IconX, BlockStartY + 20.0f, IconWidth, TitleSize};
+		const float TitleWidth = PrefixWidth + TextRender()->TextWidth(TitleSize, pWordmark);
+		const float LogoX = MainView.x + (MainView.w - LogoWidth - LogoGap - TitleWidth) * 0.5f;
+		const float TextX = LogoX + LogoWidth + LogoGap;
+
+		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(1, 1, 1, 1);
+		// Crop the transparent padding around the mascot.
+		Graphics()->QuadsSetSubset(0.15f, 0.18f, 0.83f, 0.81f);
+		IGraphics::CQuadItem QuadItem(LogoX, BlockStartY + 8.0f, LogoWidth, LogoWidth * 0.63f / 0.68f);
+		Graphics()->QuadsDrawTL(&QuadItem, 1);
+		Graphics()->QuadsEnd();
+
 		TextRender()->TextColor(1.0f, 0.63f, 0.25f, 1.0f);
-		SetIconMode();
-		Ui()->DoLabel(&Icon, FontIcon::PLAY, 23.0f, TEXTALIGN_MC);
-		ResetIconMode();
-		TextRender()->Text(TextX, BlockStartY + 20.0f, TitleSize, "DD", -1.0f);
+		TextRender()->Text(TextX, TitleY, TitleSize, "DD", -1.0f);
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
-		TextRender()->Text(TextX + PrefixWidth, BlockStartY + 20.0f, TitleSize, "File Viewer", -1.0f);
+		TextRender()->Text(TextX + PrefixWidth, TitleY, TitleSize, pWordmark, -1.0f);
+
+		constexpr float DotSize = 5.5f;
+		const float DotX = TextX + PrefixWidth + TextRender()->TextWidth(TitleSize, "File V\u0131") - TextRender()->TextWidth(TitleSize, "\u0131") * 0.5f;
+		const CUIRect Dot{DotX - DotSize * 0.5f, TitleY + TitleSize * 0.30f - DotSize * 0.5f, DotSize, DotSize};
+		TextRender()->TextColor(0.73f, 0.73f, 0.76f, 1.0f);
+		SetIconMode();
+		Ui()->DoLabel(&Dot, FontIcon::PLAY, DotSize, TEXTALIGN_MC);
+		ResetIconMode();
+
 		char aBaseVersion[128];
 		str_format(aBaseVersion, sizeof(aBaseVersion), "%s %s", Localize("Based on BestClient"), BESTCLIENT_VERSION);
 		TextRender()->TextColor(0.89f, 0.90f, 0.93f, 1.0f);
