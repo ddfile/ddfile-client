@@ -78,21 +78,22 @@ struct SGlyph
 
 struct SGlyphKeyHash
 {
-	size_t operator()(const std::tuple<FT_Face, int, int> &Key) const
+	size_t operator()(const std::tuple<FT_Face, int, int, bool> &Key) const
 	{
 		size_t Hash = 17;
 		Hash = Hash * 31 + std::hash<FT_Face>()(std::get<0>(Key));
 		Hash = Hash * 31 + std::hash<int>()(std::get<1>(Key));
 		Hash = Hash * 31 + std::hash<int>()(std::get<2>(Key));
+		Hash = Hash * 31 + std::hash<bool>()(std::get<3>(Key));
 		return Hash;
 	}
 };
 
 struct SGlyphKeyEquals
 {
-	bool operator()(const std::tuple<FT_Face, int, int> &Lhs, const std::tuple<FT_Face, int, int> &Rhs) const
+	bool operator()(const std::tuple<FT_Face, int, int, bool> &Lhs, const std::tuple<FT_Face, int, int, bool> &Rhs) const
 	{
-		return std::get<0>(Lhs) == std::get<0>(Rhs) && std::get<1>(Lhs) == std::get<1>(Rhs) && std::get<2>(Lhs) == std::get<2>(Rhs);
+		return Lhs == Rhs;
 	}
 };
 
@@ -339,7 +340,7 @@ private:
 	// Keep the full texture data, because OpenGL doesn't provide texture copying
 	uint8_t *m_apTextureData[NUM_FONT_TEXTURES];
 	CAtlas m_TextureAtlas;
-	std::unordered_map<std::tuple<FT_Face, int, int>, SGlyph, SGlyphKeyHash, SGlyphKeyEquals> m_Glyphs;
+	std::unordered_map<std::tuple<FT_Face, int, int, bool>, SGlyph, SGlyphKeyHash, SGlyphKeyEquals> m_Glyphs;
 
 	// Font faces
 	FT_Face m_DefaultFace = nullptr;
@@ -530,7 +531,7 @@ private:
 		return m_TextureAtlas.Add(Width, Height, PosX, PosY);
 	}
 
-	bool RenderGlyph(SGlyph &Glyph)
+	bool RenderGlyph(SGlyph &Glyph, bool ExtraOutline)
 	{
 		FT_Set_Pixel_Sizes(Glyph.m_Face, 0, Glyph.m_FontSize);
 
@@ -549,6 +550,8 @@ private:
 
 		const unsigned RealWidth = pBitmap->width;
 		const unsigned RealHeight = pBitmap->rows;
+		// Keep the glyph metrics stable when reserving space for the wider outline.
+		const int ExtraPadding = ExtraOutline && RealWidth > 0 ? 1 : 0;
 
 		// adjust spacing
 		int OutlineThickness = 0;
@@ -556,7 +559,7 @@ private:
 		int y = 0;
 		if(RealWidth > 0)
 		{
-			OutlineThickness = AdjustOutlineThicknessToFontSize(1, Glyph.m_FontSize);
+			OutlineThickness = AdjustOutlineThicknessToFontSize(1, Glyph.m_FontSize) + ExtraPadding;
 			x += (OutlineThickness + 1);
 			y += (OutlineThickness + 1);
 		}
@@ -597,18 +600,18 @@ private:
 
 		// set glyph info
 		{
-			Glyph.m_Height = Height;
-			Glyph.m_Width = Width;
+			Glyph.m_Height = Height - ExtraPadding * 2;
+			Glyph.m_Width = Width - ExtraPadding * 2;
 			Glyph.m_CharHeight = RealHeight;
 			Glyph.m_CharWidth = RealWidth;
 			Glyph.m_OffsetX = (Glyph.m_Face->glyph->metrics.horiBearingX >> 6);
 			Glyph.m_OffsetY = -((Glyph.m_Face->glyph->metrics.height >> 6) - (Glyph.m_Face->glyph->metrics.horiBearingY >> 6));
 			Glyph.m_AdvanceX = (Glyph.m_Face->glyph->advance.x >> 6);
 
-			Glyph.m_aUVs[0] = X;
-			Glyph.m_aUVs[1] = Y;
-			Glyph.m_aUVs[2] = Glyph.m_aUVs[0] + Width;
-			Glyph.m_aUVs[3] = Glyph.m_aUVs[1] + Height;
+			Glyph.m_aUVs[0] = X + ExtraPadding;
+			Glyph.m_aUVs[1] = Y + ExtraPadding;
+			Glyph.m_aUVs[2] = Glyph.m_aUVs[0] + Glyph.m_Width;
+			Glyph.m_aUVs[3] = Glyph.m_aUVs[1] + Glyph.m_Height;
 
 			Glyph.m_State = SGlyph::EState::RENDERED;
 		}
@@ -739,7 +742,7 @@ public:
 		m_Glyphs.clear();
 	}
 
-	const SGlyph *GetGlyph(int Chr, int FontSize)
+	const SGlyph *GetGlyph(int Chr, int FontSize, bool ExtraOutline)
 	{
 		FontSize = std::clamp(FontSize, MIN_FONT_SIZE, MAX_FONT_SIZE);
 
@@ -750,11 +753,11 @@ public:
 		{
 			// Use replacement character if glyph could not be found,
 			// also retrieve replacement character from the atlas.
-			return Chr == REPLACEMENT_CHARACTER ? nullptr : GetGlyph(REPLACEMENT_CHARACTER, FontSize);
+			return Chr == REPLACEMENT_CHARACTER ? nullptr : GetGlyph(REPLACEMENT_CHARACTER, FontSize, ExtraOutline);
 		}
 
-		// Check if glyph for this (font face, character, font size)-combination was already rendered.
-		SGlyph &Glyph = m_Glyphs[std::make_tuple(Face, Chr, FontSize)];
+		// Check if glyph for this (font face, character, font size, outline)-combination was already rendered.
+		SGlyph &Glyph = m_Glyphs[std::make_tuple(Face, Chr, FontSize, ExtraOutline)];
 		if(Glyph.m_State == SGlyph::EState::RENDERED)
 			return &Glyph;
 		else if(Glyph.m_State == SGlyph::EState::ERROR)
@@ -765,12 +768,12 @@ public:
 		Glyph.m_Face = Face;
 		Glyph.m_Chr = Chr;
 		Glyph.m_GlyphIndex = GlyphIndex;
-		if(RenderGlyph(Glyph))
+		if(RenderGlyph(Glyph, ExtraOutline))
 			return &Glyph;
 
 		// Use replacement character if the glyph could not be rendered,
 		// also retrieve replacement character from the atlas.
-		const SGlyph *pReplacementCharacter = Chr == REPLACEMENT_CHARACTER ? nullptr : GetGlyph(REPLACEMENT_CHARACTER, FontSize);
+		const SGlyph *pReplacementCharacter = Chr == REPLACEMENT_CHARACTER ? nullptr : GetGlyph(REPLACEMENT_CHARACTER, FontSize, ExtraOutline);
 		if(pReplacementCharacter)
 		{
 			Glyph = *pReplacementCharacter;
@@ -1692,6 +1695,7 @@ public:
 		bool EllipsisFitResolved = false;
 
 		const unsigned RenderFlags = TextContainer.m_RenderFlags;
+		const bool ExtraOutline = (RenderFlags & TEXT_RENDER_FLAG_EXTRA_OUTLINE) != 0;
 
 		float DrawX = 0.0f, DrawY = 0.0f;
 		if((RenderFlags & TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT) != 0)
@@ -1877,7 +1881,7 @@ public:
 					}
 				}
 
-				const SGlyph *pGlyph = m_pGlyphMap->GetGlyph(Character, ActualSize);
+				const SGlyph *pGlyph = m_pGlyphMap->GetGlyph(Character, ActualSize, ExtraOutline);
 				if(pGlyph)
 				{
 					const float Scale = 1.0f / pGlyph->m_FontSize;
@@ -1897,7 +1901,7 @@ public:
 						if(!EllipsisGlyphResolved)
 						{
 							EllipsisGlyphResolved = true;
-							pEllipsisGlyph = m_pGlyphMap->GetGlyph(0x2026, ActualSize); // …
+							pEllipsisGlyph = m_pGlyphMap->GetGlyph(0x2026, ActualSize, ExtraOutline); // …
 							if(pEllipsisGlyph == nullptr)
 							{
 								// no ellipsis char in font, just stop at end instead
