@@ -6,7 +6,7 @@ The Viewer opens recordings for your current map while you stay connected. It lo
 
 ## Install the Windows preview
 
-1. Open [GitHub Releases](https://github.com/ddfile/ddfile-client/releases) and pick the ZIP under Assets. Each release lists DDNet, TClient and BestClient builds in that order.
+1. Open [DDFile Viewer 0.1.27 Preview](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.27) and pick the Windows ZIP based on DDNet, TClient or BestClient under Assets.
 2. Extract each build into its own folder and launch `DDNet.exe`. Each build uses its own signed update channel.
 3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Select **×** in the player to return to the game. **Esc** toggles the playback controls.
 
@@ -16,22 +16,15 @@ If your account has no Viewer access, a public DDNet recording opens when availa
 
 The client uses `%APPDATA%\DDNet`, or an existing `%APPDATA%\Teeworlds` folder when there is no DDNet folder. A custom `storage.cfg` can select a different location. Settings from the old `DDFile-Client` profile can fill in missing config files. Viewer preferences and temporary recordings are kept in the `ddfile-viewer` subfolder.
 
-## Before public releases
+## Install on Android
 
-1. Test Viewer sign-in, role checks, and complete protected demo downloads with real accounts from several Russian networks. If Cloudflare prevents reliable access, verify a Viewer endpoint on independent infrastructure for the whole flow, including downloads with short-lived authorization. Check that recordings remain restricted to entitled accounts.
-2. Update the website and list the DDNet, TClient and BestClient downloads under one GitHub release.
+Download the Android ARM64 APK from [DDFile Viewer 0.1.27 Preview](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.27) and install it. The app appears as **DDNet** in the Android launcher. To keep access to DDFile player demos after restarting, select **Remember on this device** when you approve playback in your browser.
 
-## Update a private preview
+## Windows updates
 
-The Windows updater first ships in 0.1.2. When coming from 0.1.0 or 0.1.1, extract a current release and launch it with your existing DDFile profile.
+Download the ZIP for your build from [GitHub Releases](https://github.com/ddfile/ddfile-client/releases). Extract the release and launch it with your existing DDNet profile.
 
-The release maintainer prepares access on each Windows installation for the closed preview. The client then checks for updates on startup. When a build is available, select **Update now**, then **Restart**.
-
-For a local update, place the release's `update.json` and `DDFile-Client-update.zip` in an `updates` folder beside your original executable. Rename that copy of the archive to `DDFile-Client-windows.zip`. This is also the update path for 0.1.2 and 0.1.3.
-
-Keep using the original executable to launch the client. Updated releases are stored beside it and the new version becomes active after it renders its first frame.
-
-The private update feed keeps a separate signed channel for each build. A release maintainer prepares the update ZIP from the CPack archive with `scripts/make_windows_update_archive.py` and signs it with `scripts/sign_windows_update.ps1`. The update ZIP includes the compatibility entry expected by previous versions. The signer uses the `DDFile.Client.Updates.v1` Windows CNG key. Official closed releases build with `-DDDFILE_UPDATE_FEED=https://ddfile.tw/api/client-updates`. Local builds default to the staged-package workflow.
+Test installations with access to the signed preview feed check for updates at startup. Select **Update now**, then **Restart** when a build is available. Continue launching from the original executable so it can start the installed update.
 
 ## Build from source
 
