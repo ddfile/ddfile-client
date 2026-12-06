@@ -125,9 +125,13 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::shared_ptr<IHttpRequest> m_pArchiveRequest;
 	COfficialReplayCatalog m_OfficialCatalog;
 	std::shared_ptr<IHttpRequest> m_pMenuCheckRequest;
-	std::optional<bool> m_MenuHasRecordings;
+	std::shared_ptr<IHttpRequest> m_pMenuRanksRequest;
 	const char *m_pMenuProject = nullptr;
+	const char *m_pMenuResolvedProject = nullptr;
 	int64_t m_MenuCheckExpiry = 0;
+	int64_t m_MenuRanksExpiry = 0;
+	bool m_MenuHasDDFile = false;
+	bool m_MenuHasOfficial = false;
 	class CUnpackDemoJob;
 	std::shared_ptr<CUnpackDemoJob> m_pUnpackJob;
 	CArchiveSelection m_Archive;
@@ -213,6 +217,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	const char *ServerProject() const;
 	std::shared_ptr<IHttpRequest> PlayerDemoListRequest(const char *pProject, bool Availability);
 	void ResetMenuCheck();
+	void UpdateMenuAvailability();
 	void FetchArchive();
 	void SelectArchive(int Source);
 	void StartLogin();
@@ -248,6 +253,13 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::array<bool, MAX_CLIENTS> m_aReplayViewed{};
 	vec2 m_ReplayCameraCenter{};
 	float m_ReplayCameraZoom = 1.0f;
+	struct CReplayZoom
+	{
+		float m_From;
+		float m_Target;
+		float m_Start;
+	};
+	std::optional<CReplayZoom> m_ReplayZoom;
 	void SelectReplayCamera(int Id, bool Click);
 	void UpdateReplayMultiView(vec2 &Center, float &Zoom);
 	int m_ReplaySelectorKey = KEY_UNKNOWN;
@@ -282,13 +294,13 @@ public:
 	bool PlaybackVisible() const { return m_pPlayer != nullptr; }
 	bool Opening() const { return (m_ArchiveOpen || m_pPendingPlayer) && !Active(); }
 	bool ShowOpeningIndicator() const;
-	bool ShowViewerButton();
+	bool ShowViewerButton() const;
 	bool ControlsVisible() const { return m_ControlsVisible; }
 	bool ReplaySelectorOpen() const { return m_ReplaySelectorKey != KEY_UNKNOWN; }
 	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
 	bool ShowWaitingControls() const { return m_ArchivePickerOpen && m_Archive.m_Source == 1 && m_DDFileAvailable && !m_pPlayer; }
 	bool UsingDDFile() const { return DisplayedArchive().m_Source == 1; }
-	bool CanSwitchArchive() const { return m_ArchiveOpen && (!UsingDDFile() || !m_DDNetHasNoReplay); }
+	bool CanSwitchArchive() const { return m_ArchiveOpen && (UsingDDFile() ? !m_DDNetHasNoReplay : m_MenuHasDDFile); }
 	void SwitchArchive();
 	void FormatCurrentBoard(char *pBuffer, int BufferSize) const;
 	bool CanSwitchBoard() const { return OtherBoardRun() >= 0; }
@@ -297,6 +309,7 @@ public:
 	void SwitchRun();
 	const char *Open();
 	const char *ReplayName() const;
+	bool ZoomReplay(float Factor, float Min, float Max);
 	bool CanUseAutoCamera() const;
 	bool &AutoCamera() { return m_AutoCamera; }
 	int &SliceBegin() { return m_SliceBegin; }
