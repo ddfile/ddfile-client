@@ -14,7 +14,9 @@ public:
 	void RenderStartMenu(CUIRect MainView);
 
 private:
+#if defined(CONF_FAMILY_WINDOWS)
 	CDDFileUpdate m_DDFileUpdate;
+#endif
 	bool CheckHotKey(int Key) const;
 };
 
