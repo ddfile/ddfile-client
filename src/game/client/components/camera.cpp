@@ -476,14 +476,15 @@ void CCamera::OnReset()
 void CCamera::ConZoomPlus(IConsole::IResult *pResult, void *pUserData)
 {
 	CCamera *pSelf = (CCamera *)pUserData;
-	if(!pSelf->ZoomAllowed())
-		return;
 
 	// bestclient
 	float ZoomAmount = pResult->NumArguments() ? pResult->GetFloat(0) : CCameraExtras::DefaultZoomStep(g_Config.m_BcExtendZoom != 0);
 	// bestclient
 
-	pSelf->ScaleZoom(CCamera::ZoomStepsToValue(ZoomAmount));
+	const float Factor = CCamera::ZoomStepsToValue(ZoomAmount);
+	if(pSelf->GameClient()->m_DDFileViewer.ZoomReplay(Factor, pSelf->MinZoomLevel(), pSelf->MaxZoomLevel()) || !pSelf->ZoomAllowed())
+		return;
+	pSelf->ScaleZoom(Factor);
 
 	if(pSelf->GameClient()->m_MultiViewActivated)
 		pSelf->GameClient()->m_MultiViewPersonalZoom += ZoomAmount;
@@ -491,15 +492,16 @@ void CCamera::ConZoomPlus(IConsole::IResult *pResult, void *pUserData)
 void CCamera::ConZoomMinus(IConsole::IResult *pResult, void *pUserData)
 {
 	CCamera *pSelf = (CCamera *)pUserData;
-	if(!pSelf->ZoomAllowed())
-		return;
 
 	// bestclient
 	float ZoomAmount = pResult->NumArguments() ? pResult->GetFloat(0) : CCameraExtras::DefaultZoomStep(g_Config.m_BcExtendZoom != 0);
 	// bestclient
 	ZoomAmount *= -1.0f;
 
-	pSelf->ScaleZoom(CCamera::ZoomStepsToValue(ZoomAmount));
+	const float Factor = CCamera::ZoomStepsToValue(ZoomAmount);
+	if(pSelf->GameClient()->m_DDFileViewer.ZoomReplay(Factor, pSelf->MinZoomLevel(), pSelf->MaxZoomLevel()) || !pSelf->ZoomAllowed())
+		return;
+	pSelf->ScaleZoom(Factor);
 
 	if(pSelf->GameClient()->m_MultiViewActivated)
 		pSelf->GameClient()->m_MultiViewPersonalZoom += ZoomAmount;
