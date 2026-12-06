@@ -15,7 +15,9 @@ public:
 
 private:
 #if defined(CONF_FAMILY_WINDOWS)
+#if defined(CONF_FAMILY_WINDOWS)
 	CDDFileUpdate m_DDFileUpdate;
+#endif
 #endif
 	bool CheckHotKey(int Key) const;
 };
