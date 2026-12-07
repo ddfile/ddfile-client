@@ -6,7 +6,7 @@ The Viewer opens recordings for your current map while you stay connected. It lo
 
 ## Install the Windows preview
 
-1. Open [DDFile Viewer 0.1.27 Preview](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.27) and pick the Windows ZIP based on DDNet, TClient or BestClient under Assets.
+1. Open [DDFile Viewer 0.1.28 Preview](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.28) and pick the Windows ZIP based on DDNet, TClient or BestClient under Assets.
 2. Extract each build into its own folder and launch `DDNet.exe`. Each build uses its own signed update channel.
 3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Select **×** in the player to return to the game. **Esc** toggles the playback controls.
 
@@ -18,7 +18,7 @@ The client uses `%APPDATA%\DDNet`, or an existing `%APPDATA%\Teeworlds` folder w
 
 ## Install on Android
 
-Download the Android ARM64 APK from [DDFile Viewer 0.1.27 Preview](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.27) and install it. The app appears as **DDNet** in the Android launcher. To keep access to DDFile player demos after restarting, select **Remember on this device** when you approve playback in your browser.
+Download the Android ARM64 APK from [DDFile Viewer 0.1.28 Preview](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.28) and install it. The app appears as **DDNet** in the Android launcher. To keep access to DDFile player demos after restarting, select **Remember on this device** when you approve playback in your browser.
 
 ## Windows updates
 
