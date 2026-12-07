@@ -6,7 +6,6 @@
 #include <base/hash.h>
 #include <base/vmath.h>
 
-#include <engine/keys.h>
 #include <engine/shared/demo.h>
 #include <engine/shared/protocol.h>
 #include <engine/shared/uuid_manager.h>
@@ -15,6 +14,7 @@
 #include <generated/protocol.h>
 
 #include <game/client/component.h>
+#include <game/client/components/binds.h>
 #include <game/client/components/effects.h>
 #include <game/client/components/particles.h>
 #include <game/client/laser_data.h>
@@ -126,10 +126,13 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	COfficialReplayCatalog m_OfficialCatalog;
 	std::shared_ptr<IHttpRequest> m_pMenuCheckRequest;
 	std::shared_ptr<IHttpRequest> m_pMenuRanksRequest;
+	std::shared_ptr<IHttpRequest> m_pMenuMapRequest;
 	const char *m_pMenuProject = nullptr;
 	const char *m_pMenuResolvedProject = nullptr;
 	int64_t m_MenuCheckExpiry = 0;
 	int64_t m_MenuRanksExpiry = 0;
+	int64_t m_MenuMapRetry = 0;
+	std::optional<bool> m_MenuSharedMap;
 	bool m_MenuHasDDFile = false;
 	bool m_MenuHasOfficial = false;
 	class CUnpackDemoJob;
@@ -155,6 +158,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	bool m_WaitingInMenu = false;
 	bool m_ControlsVisible = true;
 	bool m_DDNetHasNoReplay = false;
+	bool m_SharedArchiveMap = false;
 	bool m_FallBackToDDNet = false;
 	bool m_SaveArchiveSource = false;
 	bool m_CheckingAvailability = false;
@@ -204,7 +208,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	void RestoreAfterVideo();
 #endif
 
-	const char *PlayLocal(const char *pPath, bool UseVideo, const std::optional<CReplayAnchor> &Anchor = std::nullopt);
+	const char *PlayLocal(const char *pPath, bool UseVideo, const std::optional<CReplayAnchor> &Anchor = std::nullopt, bool *pWrongMap = nullptr);
 	const char *ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, std::optional<int> Tick);
 	void ClearPendingReplay();
 	void CompleteArchivePlayback();
@@ -218,7 +222,10 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::shared_ptr<IHttpRequest> PlayerDemoListRequest(const char *pProject, bool Availability);
 	void ResetMenuCheck();
 	void UpdateMenuAvailability();
-	void FetchArchive();
+	void UpdateMenuDDFile(const char *pQuery, int64_t Now);
+	void UpdateSharedMap(int64_t Now);
+	const char *MenuArchiveProject() const;
+	void FetchArchive(bool CheckAvailability = false);
 	void SelectArchive(int Source);
 	void StartLogin();
 	std::string ReadDeviceProof();
@@ -262,8 +269,8 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::optional<CReplayZoom> m_ReplayZoom;
 	void SelectReplayCamera(int Id, bool Click);
 	void UpdateReplayMultiView(vec2 &Center, float &Zoom);
-	int m_ReplaySelectorKey = KEY_UNKNOWN;
-	int m_ReplayScoreboardKey = KEY_UNKNOWN;
+	CBindSlot m_ReplaySelectorBind = EMPTY_BIND_SLOT;
+	CBindSlot m_ReplayScoreboardBind = EMPTY_BIND_SLOT;
 	int m_ReplaySelectorHover = -1;
 	vec2 m_ReplaySelectorMouse = vec2(0, 0);
 	bool HandleReplayPlayerKeys(const IInput::CEvent &Event);
@@ -296,11 +303,11 @@ public:
 	bool ShowOpeningIndicator() const;
 	bool ShowViewerButton() const;
 	bool ControlsVisible() const { return m_ControlsVisible; }
-	bool ReplaySelectorOpen() const { return m_ReplaySelectorKey != KEY_UNKNOWN; }
+	bool ReplaySelectorOpen() const { return m_ReplaySelectorBind != EMPTY_BIND_SLOT; }
 	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
 	bool ShowWaitingControls() const { return m_ArchivePickerOpen && m_Archive.m_Source == 1 && m_DDFileAvailable && !m_pPlayer; }
 	bool UsingDDFile() const { return DisplayedArchive().m_Source == 1; }
-	bool CanSwitchArchive() const { return m_ArchiveOpen && (UsingDDFile() ? !m_DDNetHasNoReplay : m_MenuHasDDFile); }
+	bool CanSwitchArchive() const { return m_ArchiveOpen && !m_DDNetHasNoReplay; }
 	void SwitchArchive();
 	void FormatCurrentBoard(char *pBuffer, int BufferSize) const;
 	bool CanSwitchBoard() const { return OtherBoardRun() >= 0; }
