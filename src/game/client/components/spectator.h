@@ -6,10 +6,13 @@
 
 #include <engine/console.h>
 
+#include <generated/protocol.h>
+
 #include <game/client/component.h>
 #include <game/client/render.h>
-#include <generated/protocol.h>
 #include <game/client/ui.h>
+
+#include <array>
 
 class CSpectator : public CComponent
 {
@@ -69,6 +72,7 @@ public:
 
 	void Spectate(int SpectatorId);
 	void SpectateClosest();
+	static int FindClosestTee(vec2 Position, const std::array<const CNetObj_Character *, MAX_CLIENTS> &aCharacters);
 
 	bool IsActive() const { return m_Active; }
 };

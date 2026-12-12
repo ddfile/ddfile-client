@@ -12,6 +12,14 @@
 #include <game/client/render.h>
 #include <game/client/ui_rect.h> // bestclient
 
+#include <optional>
+
+class CCharacterCore;
+class CCollision;
+class CCursorInfo;
+class CGameInfo;
+class CTuningParams;
+
 struct SScoreInfo
 {
 	SScoreInfo()
@@ -46,6 +54,42 @@ struct SScoreInfo
 
 class CHud : public CComponent
 {
+public:
+	struct CMovementInformation
+	{
+		vec2 m_Pos;
+		vec2 m_Speed;
+		float m_Angle = 0.0f;
+	};
+
+	struct CSpeedChange
+	{
+		enum class EChange
+		{
+			NONE,
+			INCREASE,
+			DECREASE,
+		};
+		int64_t m_aSpeed[2]{};
+		EChange m_aChange[2]{};
+
+		void Update(const CNetObj_Character &Previous, const CNetObj_Character &Current, float IntraTick, bool Grounded = false);
+	};
+
+	static CMovementInformation CalculateMovementInformation(const CNetObj_Character &Previous, const CNetObj_Character &Current, float IntraTick, float Angle, int TickSpeed, const CTuningParams &Tuning);
+	struct CReplayHud
+	{
+		const CNetObj_Character *m_pCharacter = nullptr;
+		const CNetObj_DDNetCharacter *m_pExtended = nullptr;
+		int m_SpectatorId = SPEC_FOLLOW;
+		const char *m_pSpectatorName = nullptr;
+	};
+
+	void RenderSpectatorCursor(const CCursorInfo &Cursor, vec2 Center, float Zoom, bool ShowTrail = false);
+	void RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive,
+		const CReplayHud &ReplayHud, const CGameInfo &Mode, const CCollision &MapCollision);
+
+private:
 	float m_Width, m_Height;
 	// bestclient
 	float m_LastHudWidth = -1.0f;
@@ -59,18 +103,12 @@ class CHud : public CComponent
 	float m_PlayerPrevAngle;
 	STextContainerIndex m_aPlayerSpeedTextContainers[2];
 	float m_aPlayerPrevSpeed[2];
-	int m_aPlayerSpeed[2];
-	enum class ESpeedChange
-	{
-		NONE,
-		INCREASE,
-		DECREASE
-	};
-	ESpeedChange m_aLastPlayerSpeedChange[2];
+	CSpeedChange m_SpeedChange;
 	STextContainerIndex m_aPlayerPositionContainers[2];
 	float m_aPlayerPrevPosition[2];
 
 	void RenderCursor();
+	void RenderWeaponCursor(int Weapon, vec2 Position, float Alpha, bool ShowTrail = false);
 
 	void RenderTextInfo();
 	void RenderConnectionWarning();
@@ -81,6 +119,8 @@ class CHud : public CComponent
 
 	void PreparePlayerStateQuads();
 	void RenderPlayerState(int ClientId);
+	void RenderPlayerState(const CNetObj_Character &Player, const CNetObj_DDNetCharacter &Extended, const CCharacterCore &Character,
+		const CGameInfo &Mode, const CCollision &MapCollision, int Tick, int TickSpeed);
 
 	int m_LastSpectatorCountTick;
 	bool m_FreezeInfoInitialized = false;
@@ -94,20 +134,17 @@ class CHud : public CComponent
 	void RenderSpectatorCount(bool ForcePreview = false); // bestclient
 	void RenderDummyActions(bool ForcePreview = false); // bestclient
 	void RenderMovementInformation(bool ForcePreview = false); // bestclient
+	void RenderMovementInformation(const CMovementInformation &Info, bool PosOnly, const CSpeedChange &SpeedChange, const CUIRect &Rect, int Tick,
+		const CMovementInformation *pDummyInfo = nullptr, std::optional<int> Checkpoint = std::nullopt);
+	CUIRect LayoutMovementInformation(float Height, float ScoreHeight, bool ForcePreview) const;
 
 	void UpdateMovementInformationTextContainer(STextContainerIndex &TextContainer, float FontSize, float Value, float &PrevValue, bool AllowUpdate);
 	void RenderMovementInformationTextContainer(STextContainerIndex &TextContainer, const ColorRGBA &Color, float X, float Y);
 
-	class CMovementInformation
-	{
-	public:
-		vec2 m_Pos;
-		vec2 m_Speed;
-		float m_Angle = 0.0f;
-	};
-	class CMovementInformation GetMovementInformation(int ClientId, int Conn) const;
-
-	void RenderGameTimer();
+	CMovementInformation GetMovementInformation(int ClientId, int Conn) const;
+	bool ShowHud() const;
+	void MapHudScreen();
+	void RenderGameTimer(const CNetObj_GameInfo &GameInfo, int Tick, int TickSpeed);
 	void RenderPauseNotification();
 	void RenderSuddenDeath();
 
@@ -115,8 +152,9 @@ class CHud : public CComponent
 	int m_LastLocalClientId = -1;
 
 	void RenderSpectatorHud();
+	void RenderSpectatorHud(int SpectatorId, const char *pName);
 	void RenderWarmupTimer();
-	void RenderLocalTime(bool ForcePreview = false); // bestclient
+	void RenderLocalTime(bool ForcePreview = false, std::optional<bool> ScoreboardActive = std::nullopt); // bestclient
 	void RenderFrozenHud(bool ForcePreview = false); // bestclient
 	void RenderNotifyLast(bool ForcePreview = false); // bestclient
 
@@ -143,7 +181,7 @@ public:
 	CUIRect GetSpectatorCountRect(bool ForcePreview = false);
 	CUIRect GetDummyActionsRect(bool ForcePreview = false) const;
 	CUIRect GetMovementInformationRect(bool ForcePreview = false) const;
-	CUIRect GetLocalTimeRect(bool ForcePreview = false) const;
+	CUIRect GetLocalTimeRect(bool ForcePreview = false, std::optional<bool> ScoreboardActive = std::nullopt) const;
 	CUIRect GetFrozenHudRect(bool ForcePreview = false) const;
 	CUIRect GetNotifyLastRect(bool ForcePreview = false) const;
 

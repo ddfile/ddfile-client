@@ -406,6 +406,10 @@ const char *CDDFileViewer::Open()
 		const vec2 Position(Snap.m_pSpectatorInfo->m_X, Snap.m_pSpectatorInfo->m_Y);
 		m_ViewerPosition = CReplayAnchor{Position, CheckpointAt(*GameClient()->Collision(), Position, -1)};
 	}
+	else if(Snap.m_SpecInfo.m_Active && Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW && !GameClient()->m_MultiViewActivated)
+	{
+		m_ViewerPosition = CReplayAnchor{GameClient()->m_Camera.m_Center};
+	}
 	m_DeviceProof = ReadDeviceProof();
 	const char *pProject = ServerProject();
 	m_pServerProject = pProject ? pProject : "auto";
@@ -652,17 +656,28 @@ const char *CDDFileViewer::ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, 
 	const int PreviousCheckpoint = m_ReplayCheckpoint;
 	auto PreviousFrame = std::exchange(m_Previous, CFrame{});
 	auto CurrentFrame = std::exchange(m_Current, CFrame{});
-	const auto aPreviousTeams = std::exchange(m_aReplayTeams, {});
+	const auto aPreviousTeams = std::exchange(m_aReplayTeams, m_PendingReplayTeams.value_or(std::array<int, MAX_CLIENTS>{}));
+	const auto PreviousTuning = std::exchange(m_ReplayTuning, m_PendingReplayTuning.value_or(CTuningParams::DEFAULT));
+	const auto PreviousSpeedChange = std::exchange(m_ReplaySpeedChange, {});
+	const int PreviousHudPlayer = std::exchange(m_ReplayHudPlayer, -1);
+	m_PendingReplayTuning.reset();
+	m_PendingReplayTeams.reset();
 	auto pPreviousReplayMap = std::exchange(m_pReplayMap, std::move(pReplayMap));
 	pPlayer->SetListener(this);
+	m_pActivatingReplay = pPlayer.get();
 	if(!Tick)
 		pPlayer->Play();
-	if(Tick ? !pPlayer->SetPos(*Tick) : !pPlayer->IsPlaying())
+	const bool Started = Tick ? pPlayer->SetPos(*Tick) : pPlayer->IsPlaying();
+	m_pActivatingReplay = nullptr;
+	if(!Started)
 	{
 		pPlayer->Stop();
 		m_Previous = std::move(PreviousFrame);
 		m_Current = std::move(CurrentFrame);
 		m_aReplayTeams = aPreviousTeams;
+		m_ReplayTuning = PreviousTuning;
+		m_ReplaySpeedChange = PreviousSpeedChange;
+		m_ReplayHudPlayer = PreviousHudPlayer;
 		m_ReplayCheckpoint = PreviousCheckpoint;
 		ReleaseReplayMap(m_pReplayMap);
 		m_pReplayMap = std::move(pPreviousReplayMap);
@@ -704,6 +719,8 @@ void CDDFileViewer::ClearPendingReplay()
 	if(m_pPendingPlayer && m_pPendingPlayer->IsPlaying())
 		m_pPendingPlayer->Stop();
 	m_pPendingPlayer.reset();
+	m_PendingReplayTuning.reset();
+	m_PendingReplayTeams.reset();
 	m_SeekAnchor.reset();
 	ReleaseReplayMap(m_pPendingReplayMap);
 }
@@ -1183,7 +1200,7 @@ const char *CDDFileViewer::RenderCut(const char *pCutPath, const char *pVideoNam
 	if(!PlaybackVisible() || IVideo::Current() || m_VideoReturn)
 		return Localize("Could not start video rendering.");
 	m_VideoReturn = CVideoReturn{std::move(m_pPlayer), std::move(m_pReplayMap), std::move(m_Current),
-		std::move(m_Previous), m_ReplayCheckpoint, m_SliceBegin, m_SliceEnd};
+		std::move(m_Previous), m_ReplayTuning, m_aReplayTeams, m_ReplayCheckpoint, m_SliceBegin, m_SliceEnd};
 	ResetPlayback();
 	if(const char *pError = PlayLocal(pCutPath, true))
 	{
@@ -1213,6 +1230,8 @@ void CDDFileViewer::RestoreAfterVideo()
 	m_pReplayMap = std::move(Saved->m_pReplayMap);
 	m_Current = std::move(Saved->m_Current);
 	m_Previous = std::move(Saved->m_Previous);
+	m_ReplayTuning = Saved->m_Tuning;
+	m_aReplayTeams = Saved->m_aTeams;
 	m_ReplayCheckpoint = Saved->m_Checkpoint;
 	m_SliceBegin = Saved->m_SliceBegin;
 	m_SliceEnd = Saved->m_SliceEnd;
@@ -1619,8 +1638,17 @@ bool CDDFileViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 		m_ReplayScoreboardBind = Slot;
 		return true;
 	}
-	if(ReplaySelectorOpen() || (m_ReplayScoreboardBind != EMPTY_BIND_SLOT && Event.m_Key != KEY_ESCAPE))
+	if(ReplaySelectorOpen())
 		return true;
+
+	if(Event.m_Key == KEY_MOUSE_1 && g_Config.m_ClSpectatorMouseclicks && !ControlsVisible() && m_ReplaySpectatorId != CSpectator::MULTI_VIEW)
+	{
+		if(m_ReplaySpectatorId == SPEC_FREEVIEW)
+			SpectateClosestReplayTee();
+		else
+			SelectReplayCamera(SPEC_FREEVIEW, false);
+		return true;
+	}
 
 	std::string_view Bind = pBind;
 	const size_t CommandOffset = std::min(Bind.find_first_not_of(" \t"), Bind.size());
@@ -1639,7 +1667,7 @@ bool CDDFileViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 
 	if(str_comp(pBind, "+spectate") == 0 || str_comp(pBind, "toggle_scoreboard_cursor; +spectate") == 0)
 	{
-		if(ControlsVisible())
+		if(ControlsVisible() || m_ReplayScoreboardBind != EMPTY_BIND_SLOT)
 			return false;
 		m_ReplaySelectorBind = Slot;
 		m_ReplaySelectorHover = CSpectator::NO_SELECTION;
@@ -1647,12 +1675,18 @@ bool CDDFileViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 		return true;
 	}
 
+	const bool Closest = str_comp(pBind, "spectate_closest") == 0;
 	const bool Previous = str_comp(pBind, "spectate_previous") == 0;
-	if(!Previous && str_comp(pBind, "spectate_next") != 0)
+	if(!Closest && !Previous && str_comp(pBind, "spectate_next") != 0)
 		return false;
 	// The demo controls also use the left and right arrows by default.
 	if(g_Config.m_ClDemoKeyboardShortcuts && (Event.m_Key == KEY_LEFT || Event.m_Key == KEY_RIGHT))
 		return false;
+	if(Closest)
+	{
+		SpectateClosestReplayTee();
+		return true;
+	}
 	const int Focus = ReplayFocus();
 	const int Direction = Previous ? -1 : 1;
 	for(int Step = 1; Step <= MAX_CLIENTS; ++Step)
@@ -1716,7 +1750,7 @@ bool CDDFileViewer::OnCursorMove(float x, float y, IInput::ECursorType CursorTyp
 	if(!Active())
 		return false;
 	if(m_ReplaySpectatorId == SPEC_FREEVIEW && PlaybackVisible() && !ControlsVisible() &&
-		!ReplaySelectorOpen() && !m_ArchivePickerOpen && m_ReplayScoreboardBind == EMPTY_BIND_SLOT)
+		!ReplaySelectorOpen() && !m_ArchivePickerOpen)
 	{
 		const int Sensitivity = CursorType == IInput::CURSOR_MOUSE ? g_Config.m_InpMousesens : g_Config.m_InpControllerSens;
 		m_ReplayCameraCenter += vec2(x, y) * (m_ReplayCameraZoom * Sensitivity / 100.0f);
@@ -1762,11 +1796,13 @@ void CDDFileViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEv
 	m_Current.m_MapBestTime.reset();
 	m_Current.m_aCameraInfo = {};
 	m_Current.m_aAimTargets = {};
+	m_Current.m_aExtendedCharacters = {};
+	m_Current.m_GameInfoEx.reset();
 	m_Current.m_vProjectiles.clear();
 	m_Current.m_vPickups.clear();
 	m_Current.m_vLasers.clear();
 	m_Current.m_LocalId = -1;
-	m_Current.m_RoundStartTick.reset();
+	m_Current.m_GameInfo.reset();
 	CCollision *pCollision = m_pReplayMap ? &m_pReplayMap->m_Collision : GameClient()->Collision();
 	CUnpacker Unpacker;
 	for(int i = 0; i < pSnapshot->NumItems(); ++i)
@@ -1822,6 +1858,7 @@ void CDDFileViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEv
 				const auto &Character = *static_cast<const CNetObj_DDNetCharacter *>(pObject);
 				Appearance.m_Frozen = Character.m_FreezeEnd != 0;
 				m_Current.m_aAimTargets[Id] = vec2(Character.m_TargetX, Character.m_TargetY);
+				m_Current.m_aExtendedCharacters[Id] = Character;
 				break;
 			}
 			case NETOBJTYPE_DDNETSPECTATORINFO:
@@ -1835,6 +1872,7 @@ void CDDFileViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEv
 			{
 				const auto &Info = *static_cast<const CNetObj_DDNetPlayer *>(pObject);
 				Appearance.m_Inactive = (Info.m_Flags & (EXPLAYERFLAG_AFK | EXPLAYERFLAG_PAUSED)) != 0;
+				Appearance.m_Paused = (Info.m_Flags & EXPLAYERFLAG_PAUSED) != 0;
 				Appearance.m_FinishTimeSeconds = Info.m_FinishTimeSeconds;
 				Appearance.m_FinishTimeMillis = Info.m_FinishTimeMillis;
 				break;
@@ -1845,7 +1883,7 @@ void CDDFileViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEv
 		switch(Type)
 		{
 		case NETOBJTYPE_GAMEINFO:
-			m_Current.m_RoundStartTick = static_cast<const CNetObj_GameInfo *>(pObject)->m_RoundStartTick;
+			m_Current.m_GameInfo = *static_cast<const CNetObj_GameInfo *>(pObject);
 			break;
 		case NETOBJTYPE_SPECTATORINFO:
 			m_Current.m_SpectatorInfo = *static_cast<const CNetObj_SpectatorInfo *>(pObject);
@@ -1854,7 +1892,8 @@ void CDDFileViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEv
 			m_Current.m_MapBestTime = *static_cast<const CNetObj_MapBestTime *>(pObject);
 			break;
 		case NETOBJTYPE_GAMEINFOEX:
-			m_Current.m_TimeScore = (static_cast<const CNetObj_GameInfoEx *>(pObject)->m_Flags & GAMEINFOFLAG_TIMESCORE) != 0;
+			m_Current.m_GameInfoEx = *static_cast<const CNetObj_GameInfoEx *>(pObject);
+			m_Current.m_TimeScore = (m_Current.m_GameInfoEx->m_Flags & GAMEINFOFLAG_TIMESCORE) != 0;
 			break;
 		case NETOBJTYPE_PROJECTILE:
 		case NETOBJTYPE_DDRACEPROJECTILE:
@@ -1884,6 +1923,17 @@ void CDDFileViewer::ReadSnapshot(void *pData, int Size, int Tick, bool CollectEv
 		m_ReplayCheckpoint = CheckpointAt(*pCollision, vec2(Character.m_X, Character.m_Y), m_ReplayCheckpoint,
 			Previous ? std::optional<vec2>(vec2(Previous->m_X, Previous->m_Y)) : std::nullopt);
 	}
+	const auto *pPlayback = m_pActivatingReplay ? m_pActivatingReplay : m_pPlayer.get();
+	const int Focus = ReplayHudFocus();
+	if(Focus != m_ReplayHudPlayer || pPlayback->Info()->m_PreviousTick < 0)
+		m_ReplaySpeedChange = {};
+	m_ReplayHudPlayer = Focus;
+	if(Focus >= 0)
+	{
+		const auto &Current = *m_Current.m_aCharacters[Focus];
+		const auto &Previous = m_Previous.m_aCharacters[Focus];
+		m_ReplaySpeedChange.Update(Previous ? *Previous : Current, Current, pPlayback->Info()->m_IntraTick);
+	}
 }
 
 void CDDFileViewer::OnDemoPlayerMessage(void *pData, int Size)
@@ -1894,15 +1944,45 @@ void CDDFileViewer::OnDemoPlayerMessage(void *pData, int Size)
 	if(Unpacker.Error() || (Header & 1))
 		return;
 	const int Msg = Header != 0 ? Header >> 1 : g_UuidManager.UnpackUuid(&Unpacker);
+	if(Msg == NETMSGTYPE_SV_TUNEPARAMS)
+	{
+		CTuningParams Tuning;
+		for(int i = 0; i < CTuningParams::Num(); ++i)
+		{
+			const int Value = Unpacker.GetInt();
+			if(Unpacker.Error())
+				break;
+			Tuning.NetworkArray()[i] = Value;
+		}
+		if(m_pPendingPlayer)
+		{
+			if(!m_PendingReplayTuning)
+				m_PendingReplayTuning = Tuning;
+		}
+		else
+		{
+			m_ReplayTuning = Tuning;
+		}
+		return;
+	}
 	if(Msg == NETMSGTYPE_SV_TEAMSSTATE || Msg == NETMSGTYPE_SV_TEAMSSTATELEGACY)
 	{
-		m_aReplayTeams.fill(TEAM_FLOCK);
-		for(auto &Team : m_aReplayTeams)
+		std::array<int, MAX_CLIENTS> aTeams{};
+		for(auto &Team : aTeams)
 		{
 			const int Value = Unpacker.GetInt();
 			if(Unpacker.Error() || !in_range(Value, (int)TEAM_FLOCK, NUM_DDRACE_TEAMS - 1))
 				break;
 			Team = Value;
+		}
+		if(m_pPendingPlayer)
+		{
+			if(!m_PendingReplayTeams)
+				m_PendingReplayTeams = aTeams;
+		}
+		else
+		{
+			m_aReplayTeams = aTeams;
 		}
 		return;
 	}
@@ -1966,6 +2046,7 @@ void CDDFileViewer::StopReplayVoices()
 
 void CDDFileViewer::ResetReplayEffects()
 {
+	m_ReplayCursor.Reset();
 	m_ReplayCheckpoint = -1;
 	m_QueuedEvents.clear();
 	m_LastEffectTick.reset();
@@ -2106,6 +2187,38 @@ int CDDFileViewer::ReplayFocus() const
 	return -1;
 }
 
+int CDDFileViewer::ReplayHudFocus() const
+{
+	if(m_ReplaySpectatorId == SPEC_FREEVIEW || m_ReplaySpectatorId == CSpectator::MULTI_VIEW ||
+		(m_ReplaySpectatorId == SPEC_FOLLOW && m_Current.m_SpectatorInfo && m_Current.m_SpectatorInfo->m_SpectatorId == SPEC_FREEVIEW))
+		return -1;
+	return ReplayFocus();
+}
+
+int CDDFileViewer::ReplaySuperTeam() const
+{
+	const int NumTeams = m_Current.m_GameInfoEx && m_Current.m_GameInfoEx->m_Version >= 12 ? m_Current.m_GameInfoEx->m_NumDDRaceTeams : LEGACY_TEAM_SUPER + 1;
+	return in_range<int>(NumTeams, 2, NUM_DDRACE_TEAMS) ? NumTeams - 1 : TEAM_SUPER;
+}
+
+bool CDDFileViewer::IsOtherReplayTeam(int Id) const
+{
+	const int Focus = ReplayHudFocus();
+	if(m_Current.m_LocalId < 0 || Focus < 0 || Id == Focus)
+		return false;
+
+	const int Team = m_aReplayTeams[Id];
+	const int FocusTeam = m_aReplayTeams[Focus];
+	const int SuperTeam = ReplaySuperTeam();
+	const auto IsSolo = [&](int ClientId) {
+		const auto &Extended = m_Current.m_aExtendedCharacters[ClientId];
+		return Extended && (Extended->m_Flags & CHARACTERFLAG_SOLO);
+	};
+	if(m_ReplaySpectatorId == SPEC_FOLLOW && !m_Current.m_SpectatorInfo && (IsSolo(Id) || IsSolo(Focus)))
+		return true;
+	return Team != SuperTeam && FocusTeam != SuperTeam && Team != FocusTeam;
+}
+
 bool CDDFileViewer::CanUseAutoCamera() const
 {
 	const int Focus = ReplayFocus();
@@ -2211,9 +2324,37 @@ void CDDFileViewer::OnRender()
 		return;
 	const CScreenRect SavedScreen = Graphics()->GetScreen();
 	if(m_pPlayer)
-		RenderDemoScene();
+	{
+		const CGameInfo Mode = ReplayGameInfo();
+		RenderDemoScene(Mode);
+		RenderReplayHud(Mode);
+		RenderReplayCursor();
+	}
 	RenderPlaybackUi();
 	Graphics()->MapScreen(SavedScreen);
+}
+
+void CDDFileViewer::SpectateClosestReplayTee()
+{
+	if(m_ReplaySpectatorId == CSpectator::MULTI_VIEW)
+		return;
+
+	const int Focus = m_ReplaySpectatorId == SPEC_FREEVIEW ? -1 : ReplayFocus();
+	vec2 Position = m_ReplayCameraCenter;
+	if(Focus >= 0)
+	{
+		const auto &Character = *m_Current.m_aCharacters[Focus];
+		Position = vec2(Character.m_X, Character.m_Y);
+	}
+
+	std::array<const CNetObj_Character *, MAX_CLIENTS> aCharacters{};
+	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
+	{
+		if(Id != Focus && m_Current.m_aCharacters[Id] && m_Current.m_aPlayerInfos[Id] &&
+			m_Current.m_aPlayerInfos[Id]->m_Team != TEAM_SPECTATORS)
+			aCharacters[Id] = &*m_Current.m_aCharacters[Id];
+	}
+	SelectReplayCamera(CSpectator::FindClosestTee(Position, aCharacters), false);
 }
 
 void CDDFileViewer::SelectReplayCamera(int Id, bool Click)
@@ -2281,7 +2422,57 @@ bool CDDFileViewer::ZoomReplay(float Value, float Min, float Max, bool Relative)
 	return true;
 }
 
-void CDDFileViewer::RenderDemoScene()
+CGameInfo CDDFileViewer::ReplayGameInfo() const
+{
+	return CGameClient::GetGameInfo(m_Current.m_GameInfoEx ? &*m_Current.m_GameInfoEx : nullptr,
+		m_Current.m_GameInfoEx ? sizeof(CNetObj_GameInfoEx) : 0, nullptr);
+}
+
+float CDDFileViewer::ReplayTargetAngle(int Id) const
+{
+	const auto &Current = *m_Current.m_aCharacters[Id];
+	const auto &Previous = m_Previous.m_aCharacters[Id] ? *m_Previous.m_aCharacters[Id] : Current;
+	const float Intra = std::clamp(m_pPlayer->Info()->m_IntraTick, 0.0f, 1.0f);
+	const vec2 *pCurrentTarget = m_Current.HasAim(Id) ? &m_Current.m_aAimTargets[Id] : nullptr;
+	const vec2 *pPreviousTarget = m_Previous.m_aExtendedCharacters[Id] ? &m_Previous.m_aAimTargets[Id] : nullptr;
+	return CPlayers::GetSnapshotTargetAngle(Previous, Current, Intra, pPreviousTarget, pCurrentTarget);
+}
+
+void CDDFileViewer::RenderReplayHookCollisions(const CScreenRect &Screen, const CCollision &MapCollision, int Id, float Zoom)
+{
+	const auto &Character = *m_Current.m_aCharacters[Id];
+	const bool Local = Id == m_Current.m_LocalId;
+	const bool Aim = (Character.m_PlayerFlags & PLAYERFLAG_AIM) != 0;
+
+	// Archived tuning can be arbitrary. Bound work in the pixel-by-pixel map collision query.
+	if(m_ReplayTuning.m_HookLength > 32768.0f || m_ReplayTuning.m_HookFireSpeed > 1024.0f)
+		return;
+
+	const auto &Owner = m_Current.m_aExtendedCharacters[Id];
+	const int OwnerFlags = Owner ? Owner->m_Flags : 0;
+	const float Alpha = IsOtherReplayTeam(Id) ? g_Config.m_ClShowOthersAlpha / 100.0f : 1.0f;
+	const int SuperTeam = ReplaySuperTeam();
+	const std::function<std::optional<vec2>(int)> GetPosition = [&](int OtherId) -> std::optional<vec2> {
+		if(OtherId == Id || !m_Current.m_aCharacters[OtherId] || !m_Current.m_aPlayerInfos[OtherId])
+			return std::nullopt;
+
+		const auto &Other = m_Current.m_aExtendedCharacters[OtherId];
+		const int OtherFlags = Other ? Other->m_Flags : 0;
+		const int Team = m_aReplayTeams[Id], OtherTeam = m_aReplayTeams[OtherId];
+		const bool SameTeam = Team == OtherTeam || Team == SuperTeam || OtherTeam == SuperTeam;
+		if(!((OwnerFlags | OtherFlags) & CHARACTERFLAG_SUPER) &&
+			(!SameTeam || ((OwnerFlags | OtherFlags) & CHARACTERFLAG_SOLO) || (OwnerFlags & CHARACTERFLAG_HOOK_HIT_DISABLED)))
+			return std::nullopt;
+		return CharacterPosition(OtherId);
+	};
+	GameClient()->m_Players.RenderHookCollLine(Screen, MapCollision, m_ReplayTuning,
+		{CharacterPosition(Id), direction(ReplayTargetAngle(Id)), Zoom, Alpha, SERVER_TICK_SPEED, Local, Aim},
+		[&](vec2 From, vec2 To, vec2 &End, vec2 *pHitPlayer) {
+			return CGameClient::IntersectCharacter(From, To, End, pHitPlayer, GetPosition);
+		});
+}
+
+void CDDFileViewer::RenderDemoScene(const CGameInfo &Mode)
 {
 	const int Focus = ReplayFocus();
 	vec2 Center = Focus < 0 ? GameClient()->m_Camera.m_Center : CharacterPosition(Focus);
@@ -2309,7 +2500,8 @@ void CDDFileViewer::RenderDemoScene()
 			Center += normalize_pre_length(Target, TargetLength) * std::min(Offset, 350.0f * Zoom);
 		}
 	}
-	if(m_ReplaySpectatorId == SPEC_FOLLOW && m_Current.m_SpectatorInfo && m_Current.m_LocalId < 0)
+	if(m_ReplaySpectatorId == SPEC_FOLLOW && m_Current.m_SpectatorInfo &&
+		(m_Current.m_LocalId < 0 || m_Current.m_SpectatorInfo->m_SpectatorId == SPEC_FREEVIEW))
 	{
 		const auto &Info = *m_Current.m_SpectatorInfo;
 		Center = vec2(Info.m_X, Info.m_Y);
@@ -2326,7 +2518,7 @@ void CDDFileViewer::RenderDemoScene()
 	const float Tick = mix((float)Playback.m_PreviousTick, (float)Playback.m_Info.m_CurrentTick, Intra);
 	constexpr float TickSpeed = static_cast<float>(SERVER_TICK_SPEED);
 	const float Time = std::max(0.0f, Tick - Playback.m_Info.m_FirstTick) / TickSpeed;
-	const float MapSeconds = (Tick - m_Current.m_RoundStartTick.value_or(Playback.m_Info.m_FirstTick)) / TickSpeed;
+	const float MapSeconds = (Tick - (m_Current.m_GameInfo ? m_Current.m_GameInfo->m_RoundStartTick : Playback.m_Info.m_FirstTick)) / TickSpeed;
 	const auto MapTime = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<float>(MapSeconds));
 	if(m_pReplayMap)
 		m_pReplayMap->Render(RENDERTYPE_BACKGROUND, Center, Zoom, MapTime);
@@ -2351,6 +2543,7 @@ void CDDFileViewer::RenderDemoScene()
 		Items.RenderRecordedLaser(Laser, Screen, Tick);
 
 	auto &Players = GameClient()->m_Players;
+	const auto &MapCollision = m_pReplayMap ? m_pReplayMap->m_Collision : *GameClient()->Collision();
 	std::vector<std::pair<int, CTeeRenderInfo>> vTees;
 	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
 	{
@@ -2391,6 +2584,8 @@ void CDDFileViewer::RenderDemoScene()
 	{
 		const auto &Character = *m_Current.m_aCharacters[Id];
 		const float AttackTime = std::max(0.0f, Tick - Character.m_AttackTick) / TickSpeed;
+		if(Mode.m_AllowHookColl)
+			RenderReplayHookCollisions(Screen, MapCollision, Id, Zoom);
 		Players.RenderRecordedTee(Screen, PreviousCharacter(Id), Character, RenderInfo, Intra, AttackTime, m_Current.m_aAppearance[Id].m_Inactive);
 		if(m_Current.m_aAppearance[Id].m_Frozen && Screen.Inside(CharacterPosition(Id)))
 			m_pReplayEffects->FreezingFlakes(CharacterPosition(Id), vec2(32.0f, 32.0f), 1.0f);
@@ -2405,6 +2600,19 @@ void CDDFileViewer::RenderDemoScene()
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_EXPLOSIONS);
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_EXTRA);
 	m_pReplayParticles->RenderGroup(CParticles::GROUP_GENERAL);
+	if(g_Config.m_ClShowFreezeBars)
+	{
+		CScreenRect FreezeScreen = Screen;
+		FreezeScreen.Expand(120.0f);
+		for(const auto &[Id, RenderInfo] : vTees)
+		{
+			const auto &Extended = m_Current.m_aExtendedCharacters[Id];
+			const vec2 Position = CharacterPosition(Id);
+			if(m_Current.HasAim(Id) && FreezeScreen.Inside(Position))
+				GameClient()->m_FreezeBars.RenderFreezeBar(Position, Playback.m_Info.m_CurrentTick, Extended->m_FreezeStart, Extended->m_FreezeEnd,
+					Extended->m_Flags & CHARACTERFLAG_IN_FREEZE, IsOtherReplayTeam(Id));
+		}
+	}
 	const vec2 Aim = Focus >= 0 ? CharacterPosition(Focus) + m_Current.m_aAimTargets[Focus] : Center;
 	for(const auto &[Id, RenderInfo] : vTees)
 	{
@@ -2466,6 +2674,65 @@ void CDDFileViewer::RenderReplayScoreboard()
 		Player.m_Tee.m_Size = 64.0f;
 	}
 	GameClient()->m_Scoreboard.RenderReplay(m_pPlayer->GetMapInfo()->m_aName, aPlayers, ReplayFocus(), m_Current.m_TimeScore, m_Current.m_MapBestTime ? &*m_Current.m_MapBestTime : nullptr);
+}
+
+void CDDFileViewer::RenderReplayHud(const CGameInfo &Mode)
+{
+	if(!m_Current.m_GameInfo)
+		return;
+	const auto &Playback = *m_pPlayer->Info();
+	const int Focus = ReplayHudFocus();
+	CHud::CMovementInformation Movement;
+	CHud::CReplayHud ReplayHud;
+	if(Focus < 0)
+	{
+		Movement.m_Pos = m_ReplayCameraCenter / 32.0f;
+	}
+	else
+	{
+		const auto &Current = *m_Current.m_aCharacters[Focus];
+		ReplayHud.m_pCharacter = &Current;
+		if(m_Current.m_aExtendedCharacters[Focus])
+			ReplayHud.m_pExtended = &*m_Current.m_aExtendedCharacters[Focus];
+		const auto &Previous = m_Previous.m_aCharacters[Focus] ? *m_Previous.m_aCharacters[Focus] : Current;
+		const float Intra = std::clamp(Playback.m_IntraTick, 0.0f, 1.0f);
+		const float Angle = ReplayTargetAngle(Focus);
+		Movement = CHud::CalculateMovementInformation(Previous, Current, Intra, Angle, SERVER_TICK_SPEED, m_ReplayTuning);
+	}
+	ReplayHud.m_SpectatorId = m_ReplaySpectatorId;
+	if(m_ReplaySpectatorId == SPEC_FOLLOW && m_Current.m_SpectatorInfo)
+		ReplayHud.m_SpectatorId = m_Current.m_SpectatorInfo->m_SpectatorId;
+	if(in_range(ReplayHud.m_SpectatorId, 0, MAX_CLIENTS - 1))
+	{
+		if(Focus == ReplayHud.m_SpectatorId)
+			ReplayHud.m_pSpectatorName = m_Current.m_aAppearance[Focus].m_aName;
+		else
+			ReplayHud.m_SpectatorId = SPEC_FOLLOW;
+	}
+	const auto &MapCollision = m_pReplayMap ? m_pReplayMap->m_Collision : *GameClient()->Collision();
+	const bool ScoreboardActive = m_ReplayScoreboardBind != EMPTY_BIND_SLOT && !m_ArchivePickerOpen;
+	GameClient()->m_Hud.RenderReplay(*m_Current.m_GameInfo, Playback.m_Info.m_CurrentTick, Movement, Focus < 0,
+		Focus == m_ReplayHudPlayer ? m_ReplaySpeedChange : CHud::CSpeedChange{}, ScoreboardActive, ReplayHud, Mode, MapCollision);
+}
+
+void CDDFileViewer::RenderReplayCursor()
+{
+	const int Focus = ReplayHudFocus();
+	if(Focus < 0 || !m_Current.HasAim(Focus) || !m_Current.m_aPlayerInfos[Focus] ||
+		(!g_Config.m_Debug && m_Current.m_aAppearance[Focus].m_Paused))
+	{
+		m_ReplayCursor.Reset();
+		return;
+	}
+
+	const auto &Playback = *m_pPlayer->Info();
+	const auto &Camera = m_Current.m_aCameraInfo[Focus];
+	const bool HasPreviousTarget = m_Previous.m_aExtendedCharacters[Focus].has_value();
+	m_ReplayCursor.Update(Focus, m_Current.m_aCharacters[Focus]->m_Weapon, CharacterPosition(Focus), m_Current.m_aAimTargets[Focus],
+		HasPreviousTarget ? &m_Previous.m_aAimTargets[Focus] : nullptr, Playback.m_Info.m_CurrentTick,
+		std::clamp(Playback.m_IntraTick, 0.0f, 1.0f), Playback.m_IntraTickSincePrev, Playback.m_Info.m_Paused,
+		Camera ? Camera->m_Deadzone : 0.0f, Camera ? Camera->m_FollowFactor : 0.0f, Camera ? Camera->m_Zoom / 1000.0f : 1.0f);
+	GameClient()->m_Hud.RenderSpectatorCursor(m_ReplayCursor, m_ReplayCameraCenter, m_ReplayCameraZoom);
 }
 
 void CDDFileViewer::RenderPlaybackUi()
