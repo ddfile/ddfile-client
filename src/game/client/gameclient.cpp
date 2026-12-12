@@ -1809,7 +1809,7 @@ CGameInfo CGameClient::GetGameInfo(const CNetObj_GameInfoEx *pInfoEx, int InfoEx
 	}
 
 	// TClient
-	str_copy(Info.m_aGameType, pFallbackServerInfo->m_aGameType);
+	str_copy(Info.m_aGameType, pFallbackServerInfo ? pFallbackServerInfo->m_aGameType : "");
 
 	return Info;
 }
