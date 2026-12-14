@@ -60,6 +60,7 @@ constexpr const char *VIEWER_CACHE = "ddfile-viewer";
 constexpr const char *VIEWER_DEVICE = "ddfile-viewer/access";
 #endif
 constexpr int64_t MAX_DEMO_BYTES = 64 * 1024 * 1024;
+constexpr int64_t MAX_OFFICIAL_DEMO_BYTES = 128 * 1024 * 1024;
 constexpr float MAX_POSITION_DISTANCE = 3.0f * 32.0f;
 // Stay within the exact float range used by world rendering and collision.
 constexpr int MAX_SCENE_COORDINATE = 1 << 23;
@@ -194,6 +195,7 @@ class CDDFileViewer::CUnpackDemoJob : public IJob
 	char m_aInput[IO_MAX_PATH_LENGTH];
 	char m_aOutput[IO_MAX_PATH_LENGTH];
 	bool m_Ready = false;
+	bool m_TooLarge = false;
 	bool m_KeepOutput = false;
 
 	void Run() override
@@ -209,7 +211,7 @@ class CDDFileViewer::CUnpackDemoJob : public IJob
 			io_close(Input);
 	}
 
-	static bool Unpack(IOHANDLE Input, IOHANDLE Output)
+	bool Unpack(IOHANDLE Input, IOHANDLE Output)
 	{
 		unsigned char aInput[64 * 1024];
 		unsigned char aOutput[64 * 1024];
@@ -218,7 +220,7 @@ class CDDFileViewer::CUnpackDemoJob : public IJob
 			return false;
 
 		int Result = Z_OK;
-		while(Result == Z_OK)
+		while(Result == Z_OK && State() != STATE_ABORTED)
 		{
 			if(Stream.avail_in == 0)
 			{
@@ -229,7 +231,8 @@ class CDDFileViewer::CUnpackDemoJob : public IJob
 			Stream.avail_out = sizeof(aOutput);
 			Result = inflate(&Stream, Z_NO_FLUSH);
 			const unsigned Written = sizeof(aOutput) - Stream.avail_out;
-			if(Stream.total_out > MAX_DEMO_BYTES || io_write(Output, aOutput, Written) != Written)
+			m_TooLarge = Stream.total_out > MAX_OFFICIAL_DEMO_BYTES;
+			if(m_TooLarge || io_write(Output, aOutput, Written) != Written)
 			{
 				Result = Z_ERRNO;
 				break;
@@ -244,6 +247,7 @@ class CDDFileViewer::CUnpackDemoJob : public IJob
 public:
 	CUnpackDemoJob(IStorage &Storage, const char *pInput, const char *pOutput)
 	{
+		Abortable(true);
 		Storage.GetCompletePath(IStorage::TYPE_SAVE, pInput, m_aInput, sizeof(m_aInput));
 		Storage.GetCompletePath(IStorage::TYPE_SAVE, pOutput, m_aOutput, sizeof(m_aOutput));
 	}
@@ -254,6 +258,8 @@ public:
 		if(!m_KeepOutput)
 			(void)fs_remove(m_aOutput);
 	}
+
+	bool TooLarge() const { return m_TooLarge; }
 
 	bool TakeOutput()
 	{
@@ -817,7 +823,12 @@ void CDDFileViewer::CancelArchiveRequest()
 	if(m_pArchiveRequest && !m_OfficialCatalog.IsRanksRequest(m_pArchiveRequest.get()))
 		m_pArchiveRequest->Abort();
 	m_pArchiveRequest.reset();
-	m_pUnpackJob.reset();
+	if(m_pUnpackJob)
+	{
+		m_pUnpackJob->Abort();
+		m_pUnpackJob.reset();
+		m_aTemporaryDemo[0] = '\0';
+	}
 	ClearPendingReplay();
 	RemoveTemporaryDemo();
 	m_OfficialDownload = false;
@@ -1163,8 +1174,8 @@ void CDDFileViewer::StartDownload(int RunIndex)
 	}
 	m_pArchiveRequest = HttpGetFile(aUrl, Storage(), m_OfficialDownload ? m_aCompressedDemo : m_aTemporaryDemo, IStorage::TYPE_SAVE);
 	AddArchiveAuthorization(*m_pArchiveRequest);
-	m_pArchiveRequest->Timeout(CTimeout{4000, m_OfficialDownload ? 16000L : 35000L, 1024, 8});
-	m_pArchiveRequest->MaxResponseSize(MAX_DEMO_BYTES);
+	m_pArchiveRequest->Timeout(CTimeout{4000, m_OfficialDownload ? 240000L : 35000L, 1024, 8});
+	m_pArchiveRequest->MaxResponseSize(m_OfficialDownload ? MAX_OFFICIAL_DEMO_BYTES : MAX_DEMO_BYTES);
 	m_pArchiveRequest->FailOnErrorStatus(false);
 	m_pArchiveRequest->SkipByFileTime(false);
 	m_pArchiveRequest->ValidateBeforeOverwrite(true);
@@ -1351,11 +1362,17 @@ void CDDFileViewer::UpdateArchive()
 		Kernel()->RequestInterface<IEngine>()->AddJob(m_pUnpackJob);
 		return;
 	}
-	FinishDownload(Status, Ready);
+	FinishDownload(Status, Ready, pRequest->ResponseTooLarge());
 }
 
-void CDDFileViewer::FinishDownload(int Status, bool Ready)
+void CDDFileViewer::FinishDownload(int Status, bool Ready, bool TooLarge)
 {
+	if(TooLarge)
+	{
+		RemoveTemporaryDemo();
+		ShowArchiveError(Localize("The demo is too large."));
+		return;
+	}
 	const char *pError = m_Archive.m_Source == 0 ? Localize("The DDNet archive is temporarily unavailable.") : Localize("The DDFile archive is temporarily unavailable.");
 	if(Ready)
 	{
@@ -1551,8 +1568,9 @@ void CDDFileViewer::OnUpdate()
 		if(m_pUnpackJob->State() == IJob::STATE_DONE)
 		{
 			const bool Ready = m_pUnpackJob->TakeOutput();
+			const bool TooLarge = m_pUnpackJob->TooLarge();
 			m_pUnpackJob.reset();
-			FinishDownload(200, Ready);
+			FinishDownload(200, Ready, TooLarge);
 		}
 		return;
 	}
