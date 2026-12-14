@@ -926,6 +926,8 @@ void CChat::AddLine(int ClientId, int Team, const char *pLine)
 			{
 				GameClient()->Editor()->UpdateMentions();
 			}
+			else
+				GameClient()->m_DDFileViewer.OnMention();
 		}
 	}
 	else if(Team != TEAM_WHISPER_SEND)
