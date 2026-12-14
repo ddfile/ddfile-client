@@ -266,7 +266,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::optional<int> ReadOfficialRuns(const IHttpRequest &Request);
 	void StartDownload(int RunIndex);
 	void UpdateArchive();
-	void FinishDownload(int Status, bool Ready);
+	void FinishDownload(int Status, bool Ready, bool TooLarge = false);
 	void ResetPlayback();
 	void RemoveTemporaryDemo();
 	int RecordedPlayer() const;
