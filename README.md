@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/ddfile-viewer-tee.png" alt="DDFile Viewer mascot" width="160">
+  <img src="docs/assets/ddfile-logo.png" alt="DDFile logo" width="160">
 </p>
 
 # DDFile Viewer
@@ -30,5 +30,3 @@ Viewer can open public replays from the DDNet Watch archive and player-uploaded 
 | BestClient | [`ddfile/bestclient-preview`](https://github.com/ddfile/ddfile-viewer/tree/ddfile/bestclient-preview) |
 
 Thanks to the [DDNet](https://ddnet.org/), [TClient](https://tclient.app/) and [BestClient](https://bestclient.fun/) contributors whose work these builds are based on. See the [license](license.txt) for details.
-
-<a href="https://ddfile.tw/"><img src="docs/assets/ddfile-logo.png" alt="DDFile archive and website" width="108"></a>
