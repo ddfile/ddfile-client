@@ -3599,6 +3599,11 @@ void CClient::Run()
 
 	GameClient()->RenderShutdownMessage();
 	GameClient()->OnShutdown();
+	if(m_pReplayScene)
+	{
+		m_pReplayScene->OnShutdown();
+		m_pReplayScene.reset();
+	}
 	delete m_pEditor;
 
 	// close sockets
