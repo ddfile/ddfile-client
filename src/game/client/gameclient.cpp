@@ -95,7 +95,7 @@ const char *CGameClient::DDNetVersionStr() const { return m_aDDNetVersionStr; }
 int CGameClient::ClientVersion7() const { return CLIENT_VERSION7; }
 const char *CGameClient::GetItemName(int Type) const { return m_NetObjHandler.GetObjName(Type); }
 
-void CGameClient::OnConsoleInit()
+void CGameClient::InitInterfaces()
 {
 	m_pEngine = Kernel()->RequestInterface<IEngine>();
 	m_pClient = Kernel()->RequestInterface<IClient>();
@@ -118,7 +118,10 @@ void CGameClient::OnConsoleInit()
 #endif
 	m_pHttp = Kernel()->RequestInterface<IHttp>();
 	m_pMap = CreateMap();
+}
 
+void CGameClient::InitComponents()
+{
 	// make a list of all the systems, make sure to add them in the correct render order
 	m_vpAll.insert(m_vpAll.end(), {&m_Skins,
 					      &m_Skins7,
@@ -190,6 +193,15 @@ void CGameClient::OnConsoleInit()
 		Client.m_pGameClient = this;
 		Client.m_ClientId = ClientId;
 	}
+	for(auto *pComponent : m_vpAll)
+		pComponent->OnInterfacesInit(this);
+	m_LocalServer.OnInterfacesInit(this);
+}
+
+void CGameClient::OnConsoleInit()
+{
+	InitInterfaces();
+	InitComponents();
 
 	// add basic console commands
 	Console()->Register("team", "i[team-id]", CFGFLAG_CLIENT, ConTeam, this, "Switch team");
@@ -200,11 +212,6 @@ void CGameClient::OnConsoleInit()
 	Console()->Register("tune", "s[tuning] ?f[value]", CFGFLAG_GAME, ConTuneParam, this, "Tune variable to value");
 	Console()->Register("tune_zone", "i[zone] s[tuning] f[value]", CFGFLAG_GAME, ConTuneZone, this, "Tune in zone a variable to value");
 	Console()->Register("mapbug", "s[mapbug]", CFGFLAG_GAME, ConMapbug, this, "Enable map compatibility mode using the specified bug (example: grenade-doubleexplosion@ddnet.tw)");
-
-	for(auto &pComponent : m_vpAll)
-		pComponent->OnInterfacesInit(this);
-
-	m_LocalServer.OnInterfacesInit(this);
 
 	// let all the other components register their console commands
 	for(auto &pComponent : m_vpAll)
@@ -279,6 +286,66 @@ void CGameClient::OnConsoleInit()
 	Console()->Chain("cl_dummy", ConchainSpecialDummy, this);
 
 	Console()->Chain("cl_menu_map", ConchainMenuMap, this);
+}
+
+std::unique_ptr<IGameClient> CGameClient::CreateReplayScene()
+{
+	auto pReplay = std::make_unique<CGameClient>();
+	// Bind the kernel pointer without replacing the live game client in the kernel.
+	Kernel()->ReregisterInterface<IGameClient>(pReplay.get());
+	pReplay->InitInterfaces();
+	if(!pReplay->Map()->Load(Map()->FullName(), Storage(), Map()->Path(), IStorage::TYPE_ALL) || pReplay->Map()->Sha256() != Map()->Sha256())
+		return nullptr;
+
+	pReplay->m_pReplayConsole = CreateConsole(CFGFLAG_GAME | CFGFLAG_CLIENT);
+	pReplay->m_pConsole = pReplay->m_pReplayConsole.get();
+	pReplay->Console()->Register("cl_text_entities_size", "?i", CFGFLAG_CLIENT, [](IConsole::IResult *, void *) {}, nullptr, "");
+	pReplay->Console()->Register("tune", "s[tuning] ?f[value]", CFGFLAG_GAME, ConTuneParam, pReplay.get(), "");
+	pReplay->Console()->Register("tune_zone", "i[zone] s[tuning] f[value]", CFGFLAG_GAME, ConTuneZone, pReplay.get(), "");
+	pReplay->Console()->Register("mapbug", "s[mapbug]", CFGFLAG_GAME, ConMapbug, pReplay.get(), "");
+	pReplay->m_pGraphics = Graphics();
+	pReplay->m_UI.Init(Kernel());
+	pReplay->m_RenderTools.Init(Graphics(), TextRender());
+	pReplay->m_RenderMap.Init(Graphics(), TextRender());
+	pReplay->m_GameSkin = m_GameSkin;
+	pReplay->m_EmoticonsSkin = m_EmoticonsSkin;
+	pReplay->m_ParticlesSkin = m_ParticlesSkin;
+	pReplay->m_HudSkin = m_HudSkin;
+	pReplay->m_ExtrasSkin = m_ExtrasSkin;
+	pReplay->InitComponents();
+	const CComponent *apReplayComponents[] = {&pReplay->m_Skins, &pReplay->m_Skins7, &pReplay->m_MapImages, &pReplay->m_Effects,
+		&pReplay->m_Controls, &pReplay->m_Camera, &pReplay->m_MultiView, &pReplay->m_Sounds, &pReplay->m_Particles,
+		&pReplay->m_MapLayersBackground, &pReplay->m_Particles.m_RenderTrail, &pReplay->m_Items, &pReplay->m_Players,
+		&pReplay->m_MapLayersForeground, &pReplay->m_Particles.m_RenderExplosions, &pReplay->m_NamePlates,
+		&pReplay->m_Particles.m_RenderExtra, &pReplay->m_Particles.m_RenderGeneral, &pReplay->m_FreezeBars, &pReplay->m_Hud};
+	std::erase_if(pReplay->m_vpAll, [&](CComponent *pComponent) {
+		return std::find(std::begin(apReplayComponents), std::end(apReplayComponents), pComponent) == std::end(apReplayComponents);
+	});
+	for(auto It = pReplay->m_vpAll.rbegin(); It != pReplay->m_vpAll.rend(); ++It)
+		(*It)->OnInit();
+	pReplay->m_GameWorld.Init(pReplay->Collision(), pReplay->m_aTuningList, &pReplay->m_MapBugs);
+	pReplay->ResetGameState();
+	pReplay->m_Layers.Init(pReplay->Map(), false, true);
+	pReplay->m_Collision.Init(pReplay->Layers());
+	pReplay->m_GameWorld.m_Core.InitSwitchers(pReplay->m_Collision.m_HighestSwitchNumber);
+	pReplay->m_RaceHelper.Init(pReplay.get());
+	pReplay->LoadMapSettings();
+	for(auto *pComponent : pReplay->m_vpAll)
+		pComponent->OnMapLoad();
+	return pReplay;
+}
+
+void CGameClient::ClearLiveInputForReplay()
+{
+	m_Controls.ResetInput(IClient::CONN_MAIN);
+	m_Controls.m_aInputData[IClient::CONN_MAIN].m_Hook = 0;
+}
+
+void CGameClient::ResetReplayScene()
+{
+	ResetGameState();
+	m_GameWorld.m_Core.InitSwitchers(m_Collision.m_HighestSwitchNumber);
+	LoadMapSettings();
 }
 
 void CGameClient::InitializeLanguage()
@@ -661,6 +728,15 @@ void CGameClient::OnConnected()
 
 void CGameClient::OnReset()
 {
+	ResetGameState();
+	Editor()->ResetMentions();
+	Editor()->ResetIngameMoved();
+	Collision()->Unload();
+	Layers()->Unload();
+}
+
+void CGameClient::ResetGameState()
+{
 	InvalidateSnapshot();
 
 	m_EditorMovementDelay = 5;
@@ -763,12 +839,6 @@ void CGameClient::OnReset()
 	for(auto &pComponent : m_vpAll)
 		pComponent->OnReset();
 	Ui()->OnReset();
-
-	Editor()->ResetMentions();
-	Editor()->ResetIngameMoved();
-
-	Collision()->Unload();
-	Layers()->Unload();
 }
 
 void CGameClient::UpdatePositions()

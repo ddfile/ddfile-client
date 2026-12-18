@@ -16,6 +16,7 @@
 #include <generated/protocol7.h>
 
 #include <functional>
+#include <memory>
 #include <optional>
 
 #define CONNECTLINK_DOUBLE_SLASH "ddnet://"
@@ -86,6 +87,7 @@ public:
 protected:
 	// quick access to state of the client
 	EClientState m_State = IClient::STATE_OFFLINE;
+	bool m_RenderingReplayScene = false;
 	ELoadingStateDetail m_LoadingStateDetail = ELoadingStateDetail::INITIAL;
 	int64_t m_StateStartTime;
 
@@ -103,7 +105,7 @@ protected:
 		float m_TickTime = 0.0f;
 		float m_IntraTickSincePrev = 0.0f;
 	} m_DemoTime;
-	bool UsesDemoState(int Conn) const { return Conn == CONN_MAIN && m_State == STATE_DEMOPLAYBACK; }
+	bool UsesDemoState(int Conn) const { return Conn == CONN_MAIN && State() == STATE_DEMOPLAYBACK; }
 
 	int m_aPredTick[NUM_DUMMIES] = {0, 0};
 	float m_aPredIntraTick[NUM_DUMMIES] = {0.0f, 0.0f};
@@ -149,7 +151,7 @@ public:
 	};
 
 	//
-	EClientState State() const { return m_State; }
+	EClientState State() const { return m_RenderingReplayScene ? STATE_DEMOPLAYBACK : m_State; }
 	ELoadingStateDetail LoadingStateDetail() const { return m_LoadingStateDetail; }
 	int64_t StateStartTime() const { return m_StateStartTime; }
 	void SetLoadingStateDetail(ELoadingStateDetail LoadingStateDetail) { m_LoadingStateDetail = LoadingStateDetail; }
@@ -236,6 +238,7 @@ public:
 	virtual void Restart() = 0;
 	virtual void Quit() = 0;
 	virtual const char *DemoPlayer_Play(const char *pFilename, int StorageType) = 0;
+	virtual const char *DemoPlayer_PlayInGame(const char *pFilename, int StorageType) = 0;
 #if defined(CONF_VIDEORECORDER)
 	virtual const char *DemoPlayer_Render(const char *pFilename, int StorageType, const char *pVideoName, int SpeedIndex, bool StartPaused = false) = 0;
 	virtual bool StartDemoVideo(const char *pFilename) = 0;
@@ -410,6 +413,9 @@ class IGameClient : public IInterface
 	MACRO_INTERFACE("gameclient")
 protected:
 public:
+	virtual std::unique_ptr<IGameClient> CreateReplayScene() = 0;
+	virtual void ResetReplayScene() = 0;
+	virtual void ClearLiveInputForReplay() = 0;
 	virtual void OnConsoleInit() = 0;
 
 	virtual void OnRconType(bool UsernameReq) = 0;

@@ -1880,7 +1880,8 @@ void CMenus::PopupConfirmPlayDemo()
 {
 	char aBuf[IO_MAX_PATH_LENGTH];
 	str_format(aBuf, sizeof(aBuf), "%s/%s", m_aCurrentDemoFolder, m_vpFilteredDemos[m_DemolistSelectedIndex]->m_aFilename);
-	const char *pError = Client()->DemoPlayer_Play(aBuf, m_vpFilteredDemos[m_DemolistSelectedIndex]->m_StorageType);
+	const int StorageType = m_vpFilteredDemos[m_DemolistSelectedIndex]->m_StorageType;
+	const char *pError = Client()->State() == IClient::STATE_ONLINE ? Client()->DemoPlayer_PlayInGame(aBuf, StorageType) : Client()->DemoPlayer_Play(aBuf, StorageType);
 	m_LastPauseChange = -1.0f;
 	m_LastSpeedChange = -1.0f;
 	if(pError)

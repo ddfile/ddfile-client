@@ -215,6 +215,7 @@ private:
 	class IConfigManager *m_pConfigManager;
 	class CConfig *m_pConfig;
 	class IConsole *m_pConsole;
+	std::unique_ptr<IConsole> m_pReplayConsole;
 	class IStorage *m_pStorage;
 	class IDemoPlayer *m_pDemoPlayer;
 	class IFavorites *m_pFavorites;
@@ -235,6 +236,9 @@ private:
 
 	void ProcessEvents();
 	void UpdatePositions();
+	void InitInterfaces();
+	void InitComponents();
+	void ResetGameState();
 
 	int m_EditorMovementDelay = 5;
 	void UpdateEditorIngameMoved();
@@ -587,6 +591,9 @@ public:
 	// hooks
 	void OnConnected() override;
 	void OnRender() override;
+	std::unique_ptr<IGameClient> CreateReplayScene() override;
+	void ResetReplayScene() override;
+	void ClearLiveInputForReplay() override;
 	void OnUpdate() override;
 	void OnDummyDisconnect() override;
 	virtual void OnRelease();

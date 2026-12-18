@@ -195,7 +195,7 @@ int CClient::SendMsg(int Conn, CMsgPacker *pMsg, int Flags)
 {
 	CNetChunk Packet;
 
-	if(State() == IClient::STATE_OFFLINE)
+	if(m_RenderingReplayScene || State() == IClient::STATE_OFFLINE)
 		return 0;
 
 	// repack message (inefficient)
@@ -734,6 +734,7 @@ void CClient::Connect(const char *pAddress, const char *pPassword)
 
 void CClient::DisconnectWithReason(const char *pReason)
 {
+	StopInGameDemo();
 	if(pReason != nullptr && pReason[0] == '\0')
 		pReason = nullptr;
 
@@ -888,7 +889,7 @@ bool CClient::DummyAllowed() const
 
 const CServerInfo &CClient::ServerInfo() const
 {
-	return m_CurrentServerInfo;
+	return m_RenderingReplayScene ? m_ReplayServerInfo : m_CurrentServerInfo;
 }
 
 void CClient::ServerInfoRequest()
@@ -1218,7 +1219,13 @@ const char *CClient::ErrorString() const
 
 void CClient::Render()
 {
-	if(m_EditorActive)
+	if(m_ReplaySceneActive)
+	{
+		m_RenderingReplayScene = true;
+		m_pReplayScene->OnRender();
+		m_RenderingReplayScene = false;
+	}
+	else if(m_EditorActive)
 	{
 		m_pEditor->OnRender();
 	}
@@ -1233,6 +1240,7 @@ void CClient::Render()
 
 const char *CClient::LoadMap(const char *pName, const char *pFilename, const std::optional<SHA256_DIGEST> &WantedSha256, unsigned WantedCrc)
 {
+	StopInGameDemo();
 	static char s_aErrorMsg[128];
 
 	SetState(IClient::STATE_LOADING);
@@ -2792,7 +2800,7 @@ void CClient::OnDemoPlayerSnapshot(void *pData, int Size, int Tick)
 	std::swap(m_apDemoSnapshots[SNAP_PREV], m_apDemoSnapshots[SNAP_CURRENT]);
 	mem_copy(m_apDemoSnapshots[SNAP_CURRENT]->m_aData, &AltSnapBuffer, AltSnapSize);
 
-	GameClient()->OnNewSnapshot(false);
+	(m_RenderingReplayScene ? m_pReplayScene.get() : GameClient())->OnNewSnapshot(false);
 }
 
 void CClient::OnDemoPlayerMessage(void *pData, int Size)
@@ -2813,7 +2821,7 @@ void CClient::OnDemoPlayerMessage(void *pData, int Size)
 	}
 
 	if(!Sys)
-		GameClient()->OnMessage(Msg, &Unpacker, CONN_MAIN, false);
+		(m_RenderingReplayScene ? m_pReplayScene.get() : GameClient())->OnMessage(Msg, &Unpacker, CONN_MAIN, false);
 }
 
 void CClient::UpdateDemoIntraTimers()
@@ -2828,7 +2836,29 @@ void CClient::Update()
 	PumpNetwork();
 
 	// update editor/gameclient, before input snapping
-	if(m_EditorActive)
+	if(m_ReplaySceneActive)
+	{
+		const bool Close = Input()->KeyPress(KEY_ESCAPE);
+		const bool Pause = Input()->KeyPress(KEY_SPACE);
+		Input()->Clear();
+		if(Close || !m_DemoPlayer.IsPlaying())
+			StopInGameDemo();
+		else
+		{
+			if(Pause)
+			{
+				if(m_DemoPlayer.BaseInfo()->m_Paused)
+					m_DemoPlayer.Unpause();
+				else
+					m_DemoPlayer.Pause();
+			}
+			m_RenderingReplayScene = true;
+			m_DemoPlayer.Update();
+			UpdateDemoIntraTimers();
+			m_RenderingReplayScene = false;
+		}
+	}
+	else if(m_EditorActive)
 		m_pEditor->OnUpdate();
 	else
 		GameClient()->OnUpdate();
@@ -4075,6 +4105,53 @@ void CClient::DemoSlice(const char *pDstPath, CLIENTFUNC_FILTER pfnFilter, void 
 	{
 		m_DemoEditor.Slice(m_DemoPlayer.Filename(), pDstPath, g_Config.m_ClDemoSliceBegin, g_Config.m_ClDemoSliceEnd, pfnFilter, pUser);
 	}
+}
+
+void CClient::StopInGameDemo()
+{
+	if(!m_ReplaySceneActive)
+		return;
+	m_ReplaySceneActive = false;
+	m_DemoPlayer.Stop();
+}
+
+const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageType)
+{
+	if(State() != STATE_ONLINE || DummyConnected() || DummyConnecting() || g_Config.m_ClDummy || IsSixup() || m_DemoPlayer.IsPlaying())
+		return "Experimental playback requires a single 0.6 connection";
+	if(m_DemoPlayer.Load(Storage(), pFilename, StorageType) != 0)
+		return m_DemoPlayer.ErrorMessage();
+	const CMapInfo &Info = *m_DemoPlayer.GetMapInfo();
+	const IMap &LiveMap = *GameClient()->Map();
+	if(m_DemoPlayer.IsSixup() || !Info.m_Sha256.has_value() || *Info.m_Sha256 != LiveMap.Sha256())
+	{
+		m_DemoPlayer.Stop();
+		return "Experimental playback requires a 0.6 demo of the current map version";
+	}
+	if(!m_pReplayScene)
+		m_pReplayScene = GameClient()->CreateReplayScene();
+	if(!m_pReplayScene || m_pReplayScene->Map()->Sha256() != LiveMap.Sha256())
+	{
+		m_DemoPlayer.Stop();
+		return "The experimental scene is unavailable for this map";
+	}
+	m_DemoTime = {};
+	mem_zero(m_aDemoSnapshotData, sizeof(m_aDemoSnapshotData));
+	for(int i = 0; i < NUM_SNAPSHOT_TYPES; ++i)
+		m_apDemoSnapshots[i] = &m_aDemoSnapshotData[i];
+	m_ReplayServerInfo = {};
+	str_copy(m_ReplayServerInfo.m_aMap, Info.m_aName);
+	m_ReplayServerInfo.m_MapCrc = Info.m_Crc;
+	m_ReplayServerInfo.m_MapSize = Info.m_Size;
+	m_DemoPlayer.SetListener(this);
+	m_RenderingReplayScene = true;
+	m_pReplayScene->ResetReplayScene();
+	m_DemoPlayer.Play();
+	m_RenderingReplayScene = false;
+	m_ReplaySceneActive = m_DemoPlayer.IsPlaying();
+	if(m_ReplaySceneActive)
+		GameClient()->ClearLiveInputForReplay();
+	return m_ReplaySceneActive ? nullptr : m_DemoPlayer.ErrorMessage();
 }
 
 const char *CClient::DemoPlayer_Play(const char *pFilename, int StorageType)

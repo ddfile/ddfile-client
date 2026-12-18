@@ -67,6 +67,9 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	IEngine *m_pEngine = nullptr;
 	IFavorites *m_pFavorites = nullptr;
 	IGameClient *m_pGameClient = nullptr;
+	std::unique_ptr<IGameClient> m_pReplayScene;
+	bool m_ReplaySceneActive = false;
+	void StopInGameDemo();
 	IEngineGraphics *m_pGraphics = nullptr;
 	IEngineHttp *m_pHttp = nullptr;
 	IEngineInput *m_pInput = nullptr;
@@ -223,6 +226,7 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	bool ServerCapAnyPlayerFlag() const override { return m_ServerCapabilities.m_AnyPlayerFlag; }
 
 	CServerInfo m_CurrentServerInfo;
+	CServerInfo m_ReplayServerInfo;
 	int64_t m_CurrentServerInfoRequestTime = -1; // >= 0 should request, == -1 got info
 
 	int m_CurrentServerPingInfoType = -1;
@@ -484,6 +488,7 @@ public:
 	void RegisterCommands();
 
 	const char *DemoPlayer_Play(const char *pFilename, int StorageType) override;
+	const char *DemoPlayer_PlayInGame(const char *pFilename, int StorageType) override;
 	void DemoRecorder_Start(const char *pFilename, bool WithTimestamp, int Recorder) override;
 	void DemoRecorder_Stop(int Recorder);
 	void DemoRecorder_HandleAutoStart() override;
