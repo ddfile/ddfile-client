@@ -397,6 +397,8 @@ void CGameClient::EndReplayScene()
 	m_Binds.ClearActiveBinds();
 	if(ReplayViewer())
 		m_pLiveGameClient->m_DDFileViewer.SetNativeScene(nullptr);
+	else
+		m_pLiveGameClient->m_Chat.ResetReplayMentions();
 }
 
 #if defined(CONF_VIDEORECORDER)

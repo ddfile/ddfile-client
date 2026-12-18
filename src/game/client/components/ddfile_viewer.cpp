@@ -1732,7 +1732,7 @@ void CDDFileViewer::Close()
 	m_NextSource = -1;
 	m_ArchivePickerOpen = false;
 	m_ControlsVisible = true;
-	m_Mentions = 0;
+	GameClient()->m_Chat.ResetReplayMentions();
 	m_ReplaySpectatorId = SPEC_FOLLOW;
 	m_ReplayZoom.reset();
 	m_aReplayViewed.fill(false);
@@ -1749,12 +1749,6 @@ void CDDFileViewer::Close()
 	Ui()->ClearHotkeys();
 	ReleaseGameInput();
 	log_info("ddfile/viewer", "closed on server tick %d (state %d)", Client()->GameTick(0), Client()->State());
-}
-
-void CDDFileViewer::OnMention()
-{
-	if(Active())
-		m_Mentions = std::min(10, m_Mentions + 1);
 }
 
 void CDDFileViewer::OnUpdate()
@@ -3110,18 +3104,12 @@ void CDDFileViewer::RenderPlaybackUi(float PlayerStateBottom)
 		RenderReplaySelector();
 		Ui()->MapScreen();
 	}
-	if(PlaybackVisible() && m_Mentions > 0
+	if(PlaybackVisible()
 #if defined(CONF_VIDEORECORDER)
 		&& !RenderingVideo()
 #endif
 	)
-	{
-		CUIRect Mentions;
-		Screen.HSplitTop(PlayerStateBottom * Screen.h + 8.0f, nullptr, &Mentions);
-		Mentions.HSplitTop(14.0f, &Mentions, nullptr);
-		Mentions.VMargin(12.0f, &Mentions);
-		Ui()->DoLabelMentions(Mentions, m_Mentions, TEXTALIGN_ML);
-	}
+		GameClient()->m_Hud.RenderReplayMentions(PlayerStateBottom);
 	Ui()->RenderPopupMenus();
 	if((!PlaybackVisible() || ControlsVisible())
 #if defined(CONF_VIDEORECORDER)

@@ -713,10 +713,10 @@ void CHud::PrepareAmmoHealthAndArmorQuads()
 	Graphics()->QuadContainerAddQuads(m_HudQuadContainerIndex, Array, 10);
 }
 
-void CHud::RenderAmmoHealthAndArmor(const CNetObj_Character *pCharacter)
+float CHud::RenderAmmoHealthAndArmor(const CNetObj_Character *pCharacter)
 {
 	if(!pCharacter)
-		return;
+		return 0.0f;
 
 	bool IsSixupGameSkin = GameClient()->m_GameSkin.IsSixup();
 	int QuadOffsetSixup = (IsSixupGameSkin ? 10 : 0);
@@ -766,6 +766,7 @@ void CHud::RenderAmmoHealthAndArmor(const CNetObj_Character *pCharacter)
 		Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpriteArmorEmpty);
 		Graphics()->RenderQuadContainer(m_HudQuadContainerIndex, m_ArmorOffset + QuadOffsetSixup + DisplayArmor, 10 - DisplayArmor);
 	}
+	return 5.0f + (GameClient()->m_GameInfo.m_HudHealthArmor ? 24.0f : 0.0f) + (GameClient()->m_GameInfo.m_HudAmmo ? 12.0f : 0.0f);
 }
 
 void CHud::PreparePlayerStateQuads()
@@ -827,10 +828,10 @@ void CHud::PreparePlayerStateQuads()
 	m_Team0ModeOffset = Graphics()->QuadContainerAddSprite(m_HudQuadContainerIndex, 0.f, 0.f, 12.f, 12.f);
 }
 
-void CHud::RenderPlayerState(int ClientId)
+float CHud::RenderPlayerState(int ClientId)
 {
 	const auto &ClientData = GameClient()->m_aClients[ClientId];
-	RenderPlayerState(ClientData.m_RenderCur, GameClient()->m_Snap.m_aCharacters[ClientId].m_ExtendedData, ClientData.m_Predicted,
+	return RenderPlayerState(ClientData.m_RenderCur, GameClient()->m_Snap.m_aCharacters[ClientId].m_ExtendedData, ClientData.m_Predicted,
 		GameClient()->m_GameInfo, *Collision(), Client()->GameTick(g_Config.m_ClDummy), Client()->GameTickSpeed());
 }
 
@@ -1726,6 +1727,23 @@ float CHud::RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMove
 	return PlayerStateBottom / m_Height;
 }
 
+void CHud::RenderReplayMentions(float PlayerStateBottom)
+{
+	const int Mentions = GameClient()->ReplayMentions();
+	if(Mentions == 0)
+		return;
+
+	const CScreenRect SavedScreen = Graphics()->GetScreen();
+	Ui()->MapScreen();
+	CUIRect Label;
+	const CUIRect &Screen = *Ui()->Screen();
+	Screen.HSplitTop(PlayerStateBottom * Screen.h + 8.0f, nullptr, &Label);
+	Label.HSplitTop(14.0f, &Label, nullptr);
+	Label.VMargin(12.0f, &Label);
+	Ui()->DoLabelMentions(Label, Mentions, TEXTALIGN_ML);
+	Graphics()->MapScreen(SavedScreen);
+}
+
 void CHud::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
@@ -1736,17 +1754,18 @@ void CHud::OnRender()
 
 	MapHudScreen();
 
+	float PlayerStateBottom = 0.0f;
 	if(ShowHud())
 	{
 		if(GameClient()->m_Snap.m_pLocalCharacter && !GameClient()->m_Snap.m_SpecInfo.m_Active && !(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER))
 		{
 			if(g_Config.m_ClShowhudHealthAmmo)
 			{
-				RenderAmmoHealthAndArmor(GameClient()->m_Snap.m_pLocalCharacter);
+				PlayerStateBottom = RenderAmmoHealthAndArmor(GameClient()->m_Snap.m_pLocalCharacter);
 			}
 			if(GameClient()->m_Snap.m_aCharacters[GameClient()->m_Snap.m_LocalClientId].m_HasExtendedData && g_Config.m_ClShowhudDDRace && GameClient()->m_GameInfo.m_HudDDRace)
 			{
-				RenderPlayerState(GameClient()->m_Snap.m_LocalClientId);
+				PlayerStateBottom = std::max(PlayerStateBottom, RenderPlayerState(GameClient()->m_Snap.m_LocalClientId));
 			}
 			RenderSpectatorCount();
 			RenderMovementInformation();
@@ -1757,7 +1776,7 @@ void CHud::OnRender()
 			int SpectatorId = GameClient()->m_Snap.m_SpecInfo.m_SpectatorId;
 			if(SpectatorId != SPEC_FREEVIEW && g_Config.m_ClShowhudHealthAmmo)
 			{
-				RenderAmmoHealthAndArmor(&GameClient()->m_Snap.m_aCharacters[SpectatorId].m_Cur);
+				PlayerStateBottom = RenderAmmoHealthAndArmor(&GameClient()->m_Snap.m_aCharacters[SpectatorId].m_Cur);
 			}
 			if(SpectatorId != SPEC_FREEVIEW &&
 				GameClient()->m_Snap.m_aCharacters[SpectatorId].m_HasExtendedData &&
@@ -1765,7 +1784,7 @@ void CHud::OnRender()
 				(!GameClient()->m_MultiViewActivated || GameClient()->m_MultiViewShowHud) &&
 				GameClient()->m_GameInfo.m_HudDDRace)
 			{
-				RenderPlayerState(SpectatorId);
+				PlayerStateBottom = std::max(PlayerStateBottom, RenderPlayerState(SpectatorId));
 			}
 			RenderMovementInformation();
 			RenderSpectatorHud();
@@ -1786,8 +1805,13 @@ void CHud::OnRender()
 		RenderTeambalanceWarning();
 		GameClient()->m_Voting.Render();
 		if(g_Config.m_ClShowRecord)
+		{
 			RenderRecord();
+			PlayerStateBottom = std::max(PlayerStateBottom, 88.0f);
+		}
 	}
+	if(Client()->DemoPlayer_IsInGame() && !Client()->DemoPlayer_IsRenderingInGame())
+		RenderReplayMentions(PlayerStateBottom / m_Height);
 	RenderCursor();
 }
 

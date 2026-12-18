@@ -173,7 +173,6 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	bool m_ArchiveOpen = false;
 	bool m_ArchivePickerOpen = false;
 	bool m_ControlsVisible = true;
-	int m_Mentions = 0;
 	bool m_DDNetHasNoReplay = false;
 	bool m_SharedArchiveMap = false;
 	bool m_FallBackToDDNet = false;
@@ -390,7 +389,6 @@ public:
 	const char *RenderCut(const char *pCutPath, const char *pVideoName, int SpeedIndex, bool StartPaused);
 #endif
 	void Close();
-	void OnMention();
 	void ResetReplayEffects();
 	void OnInit() override;
 	static constexpr const char *VIEWER_SETTINGS = "ddfile-viewer/settings.cfg";
