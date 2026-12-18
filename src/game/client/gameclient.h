@@ -239,6 +239,7 @@ private:
 	void InitInterfaces();
 	void InitComponents();
 	void ResetGameState();
+	void InitMapLayers();
 
 	int m_EditorMovementDelay = 5;
 	void UpdateEditorIngameMoved();
@@ -592,6 +593,7 @@ public:
 	void OnConnected() override;
 	void OnRender() override;
 	std::unique_ptr<IGameClient> CreateReplayScene() override;
+	void SetReplayMap(std::unique_ptr<IMap> pMap) override;
 	void ResetReplayScene() override;
 	void ClearLiveInputForReplay() override;
 	void OnUpdate() override;

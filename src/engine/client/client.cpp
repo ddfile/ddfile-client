@@ -1243,7 +1243,6 @@ void CClient::Render()
 const char *CClient::LoadMap(const char *pName, const char *pFilename, const std::optional<SHA256_DIGEST> &WantedSha256, unsigned WantedCrc)
 {
 	StopInGameDemo();
-	static char s_aErrorMsg[128];
 
 	SetState(IClient::STATE_LOADING);
 	SetLoadingStateDetail(IClient::ELoadingStateDetail::LOADING_MAP);
@@ -1271,30 +1270,36 @@ const char *CClient::LoadMap(const char *pName, const char *pFilename, const std
 	m_SnapCrcErrors = 0;
 	GameClient()->InvalidateSnapshot();
 
-	if(!GameClient()->Map()->Load(pName, Storage(), pFilename, IStorage::TYPE_ALL))
+	return LoadMapFile(*GameClient()->Map(), pName, pFilename, WantedSha256, WantedCrc);
+}
+
+const char *CClient::LoadMapFile(IMap &Map, const char *pName, const char *pFilename, const std::optional<SHA256_DIGEST> &WantedSha256, unsigned WantedCrc)
+{
+	static char s_aErrorMsg[128];
+	if(!Map.Load(pName, Storage(), pFilename, IStorage::TYPE_ALL))
 	{
 		str_format(s_aErrorMsg, sizeof(s_aErrorMsg), "map '%s' not found", pFilename);
 		return s_aErrorMsg;
 	}
 
-	if(WantedSha256.has_value() && GameClient()->Map()->Sha256() != WantedSha256.value())
+	if(WantedSha256.has_value() && Map.Sha256() != WantedSha256.value())
 	{
 		char aWanted[SHA256_MAXSTRSIZE];
 		char aGot[SHA256_MAXSTRSIZE];
 		sha256_str(WantedSha256.value(), aWanted, sizeof(aWanted));
-		sha256_str(GameClient()->Map()->Sha256(), aGot, sizeof(aWanted));
+		sha256_str(Map.Sha256(), aGot, sizeof(aWanted));
 		str_format(s_aErrorMsg, sizeof(s_aErrorMsg), "map differs from the server. %s != %s", aGot, aWanted);
 		m_pConsole->Print(IConsole::OUTPUT_LEVEL_ADDINFO, "client", s_aErrorMsg);
-		GameClient()->Map()->Unload();
+		Map.Unload();
 		return s_aErrorMsg;
 	}
 
 	// Only check CRC if we don't have the secure SHA256.
-	if(!WantedSha256.has_value() && GameClient()->Map()->Crc() != WantedCrc)
+	if(!WantedSha256.has_value() && Map.Crc() != WantedCrc)
 	{
-		str_format(s_aErrorMsg, sizeof(s_aErrorMsg), "map differs from the server. %08x != %08x", GameClient()->Map()->Crc(), WantedCrc);
+		str_format(s_aErrorMsg, sizeof(s_aErrorMsg), "map differs from the server. %08x != %08x", Map.Crc(), WantedCrc);
 		m_pConsole->Print(IConsole::OUTPUT_LEVEL_ADDINFO, "client", s_aErrorMsg);
-		GameClient()->Map()->Unload();
+		Map.Unload();
 		return s_aErrorMsg;
 	}
 
@@ -1329,7 +1334,7 @@ static void FormatMapDownloadFilename(const char *pName, const std::optional<SHA
 	}
 }
 
-const char *CClient::LoadMapSearch(const char *pMapName, const std::optional<SHA256_DIGEST> &WantedSha256, int WantedCrc)
+const char *CClient::LoadMapSearch(const char *pMapName, const std::optional<SHA256_DIGEST> &WantedSha256, int WantedCrc, IMap *pReplayMap)
 {
 	char aBuf[512];
 	char aWanted[SHA256_MAXSTRSIZE + 16];
@@ -1343,15 +1348,19 @@ const char *CClient::LoadMapSearch(const char *pMapName, const std::optional<SHA
 	str_format(aBuf, sizeof(aBuf), "loading map, map=%s wanted %scrc=%08x", pMapName, aWanted, WantedCrc);
 	m_pConsole->Print(IConsole::OUTPUT_LEVEL_ADDINFO, "client", aBuf);
 
+	const auto TryLoadMap = [&]() {
+		return pReplayMap ? LoadMapFile(*pReplayMap, pMapName, aBuf, WantedSha256, WantedCrc) : LoadMap(pMapName, aBuf, WantedSha256, WantedCrc);
+	};
+
 	// try the normal maps folder
 	str_format(aBuf, sizeof(aBuf), "maps/%s.map", pMapName);
-	const char *pError = LoadMap(pMapName, aBuf, WantedSha256, WantedCrc);
+	const char *pError = TryLoadMap();
 	if(!pError)
 		return nullptr;
 
 	// try the downloaded maps
 	FormatMapDownloadFilename(pMapName, WantedSha256, WantedCrc, false, aBuf, sizeof(aBuf));
-	pError = LoadMap(pMapName, aBuf, WantedSha256, WantedCrc);
+	pError = TryLoadMap();
 	if(!pError)
 		return nullptr;
 
@@ -1359,7 +1368,7 @@ const char *CClient::LoadMapSearch(const char *pMapName, const std::optional<SHA
 	if(WantedSha256.has_value())
 	{
 		FormatMapDownloadFilename(pMapName, std::nullopt, WantedCrc, false, aBuf, sizeof(aBuf));
-		pError = LoadMap(pMapName, aBuf, WantedSha256, WantedCrc);
+		pError = TryLoadMap();
 		if(!pError)
 			return nullptr;
 	}
@@ -1369,7 +1378,7 @@ const char *CClient::LoadMapSearch(const char *pMapName, const std::optional<SHA
 	str_format(aFilename, sizeof(aFilename), "%s.map", pMapName);
 	if(Storage()->FindFile(aFilename, "maps", IStorage::TYPE_ALL, aBuf, sizeof(aBuf)))
 	{
-		pError = LoadMap(pMapName, aBuf, WantedSha256, WantedCrc);
+		pError = TryLoadMap();
 		if(!pError)
 			return nullptr;
 	}
@@ -4124,18 +4133,25 @@ const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageTyp
 	if(m_DemoPlayer.Load(Storage(), pFilename, StorageType) != 0)
 		return m_DemoPlayer.ErrorMessage();
 	const CMapInfo &Info = *m_DemoPlayer.GetMapInfo();
-	const IMap &LiveMap = *GameClient()->Map();
-	if(m_DemoPlayer.IsSixup() || !Info.m_Sha256.has_value() || *Info.m_Sha256 != LiveMap.Sha256())
+	if(m_DemoPlayer.IsSixup())
 	{
 		m_DemoPlayer.Stop();
-		return "Experimental playback requires a 0.6 demo of the current map version";
+		return "Experimental playback requires a 0.6 demo";
 	}
-	if(!m_pReplayScene)
-		m_pReplayScene = GameClient()->CreateReplayScene();
-	if(!m_pReplayScene || m_pReplayScene->Map()->Sha256() != LiveMap.Sha256())
+	const IMap *pCurrentReplayMap = m_pReplayScene ? m_pReplayScene->Map() : nullptr;
+	const bool SameMap = pCurrentReplayMap && pCurrentReplayMap->IsLoaded() && str_comp(pCurrentReplayMap->FullName(), Info.m_aName) == 0 &&
+		Info.m_Sha256 && pCurrentReplayMap->Sha256() == *Info.m_Sha256;
+	if(!SameMap)
 	{
-		m_DemoPlayer.Stop();
-		return "The experimental scene is unavailable for this map";
+		auto pReplayMap = CreateMap();
+		if(const char *pError = LoadDemoMap(pReplayMap.get()))
+		{
+			m_DemoPlayer.Stop();
+			return pError;
+		}
+		if(!m_pReplayScene)
+			m_pReplayScene = GameClient()->CreateReplayScene();
+		m_pReplayScene->SetReplayMap(std::move(pReplayMap));
 	}
 	m_DemoTime = {};
 	mem_zero(m_aDemoSnapshotData, sizeof(m_aDemoSnapshotData));
@@ -4154,6 +4170,15 @@ const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageTyp
 	if(m_ReplaySceneActive)
 		GameClient()->ClearLiveInputForReplay();
 	return m_ReplaySceneActive ? nullptr : m_DemoPlayer.ErrorMessage();
+}
+
+const char *CClient::LoadDemoMap(IMap *pReplayMap)
+{
+	const CMapInfo &Info = *m_DemoPlayer.GetMapInfo();
+	const char *pError = LoadMapSearch(Info.m_aName, Info.m_Sha256, Info.m_Crc, pReplayMap);
+	if(pError && m_DemoPlayer.ExtractMap(Storage()))
+		pError = LoadMapSearch(Info.m_aName, Info.m_Sha256, Info.m_Crc, pReplayMap);
+	return pError;
 }
 
 const char *CClient::DemoPlayer_Play(const char *pFilename, int StorageType)
@@ -4180,24 +4205,12 @@ const char *CClient::DemoPlayer_Play(const char *pFilename, int StorageType)
 
 	m_Sixup = m_DemoPlayer.IsSixup();
 
-	// load map
-	const CMapInfo *pMapInfo = m_DemoPlayer.GetMapInfo();
-	const char *pError = LoadMapSearch(pMapInfo->m_aName, pMapInfo->m_Sha256, pMapInfo->m_Crc);
-	if(pError)
+	if(const char *pError = LoadDemoMap())
 	{
-		if(!m_DemoPlayer.ExtractMap(Storage()))
-		{
-			DisconnectWithReason(pError);
-			return pError;
-		}
-
-		pError = LoadMapSearch(pMapInfo->m_aName, pMapInfo->m_Sha256, pMapInfo->m_Crc);
-		if(pError)
-		{
-			DisconnectWithReason(pError);
-			return pError;
-		}
+		DisconnectWithReason(pError);
+		return pError;
 	}
+	const CMapInfo *pMapInfo = m_DemoPlayer.GetMapInfo();
 
 	// setup current server info
 	m_CurrentServerInfo = {};

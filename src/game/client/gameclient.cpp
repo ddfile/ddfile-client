@@ -294,8 +294,6 @@ std::unique_ptr<IGameClient> CGameClient::CreateReplayScene()
 	// Bind the kernel pointer without replacing the live game client in the kernel.
 	Kernel()->ReregisterInterface<IGameClient>(pReplay.get());
 	pReplay->InitInterfaces();
-	if(!pReplay->Map()->Load(Map()->FullName(), Storage(), Map()->Path(), IStorage::TYPE_ALL) || pReplay->Map()->Sha256() != Map()->Sha256())
-		return nullptr;
 
 	pReplay->m_pReplayConsole = CreateConsole(CFGFLAG_GAME | CFGFLAG_CLIENT);
 	pReplay->m_pConsole = pReplay->m_pReplayConsole.get();
@@ -326,15 +324,17 @@ std::unique_ptr<IGameClient> CGameClient::CreateReplayScene()
 		if(*It != &pReplay->m_Menus)
 			(*It)->OnInit();
 	pReplay->m_GameWorld.Init(pReplay->Collision(), pReplay->m_aTuningList, &pReplay->m_MapBugs);
-	pReplay->ResetGameState();
-	pReplay->m_Layers.Init(pReplay->Map(), false, true);
-	pReplay->m_Collision.Init(pReplay->Layers());
-	pReplay->m_GameWorld.m_Core.InitSwitchers(pReplay->m_Collision.m_HighestSwitchNumber);
-	pReplay->m_RaceHelper.Init(pReplay.get());
-	pReplay->LoadMapSettings();
-	for(auto *pComponent : pReplay->m_vpAll)
-		pComponent->OnMapLoad();
 	return pReplay;
+}
+
+void CGameClient::SetReplayMap(std::unique_ptr<IMap> pMap)
+{
+	m_Collision.Unload();
+	m_Layers.Unload();
+	m_pMap.swap(pMap);
+	InitMapLayers();
+	for(auto *pComponent : m_vpAll)
+		pComponent->OnMapLoad();
 }
 
 void CGameClient::ClearLiveInputForReplay()
@@ -689,17 +689,22 @@ int CGameClient::OnSnapInput(int *pData, bool Dummy, bool Force)
 	}
 }
 
+void CGameClient::InitMapLayers()
+{
+	m_Layers.Init(Map(), false, true);
+	m_Collision.Init(Layers());
+	m_GameWorld.m_Core.InitSwitchers(m_Collision.m_HighestSwitchNumber);
+	m_GameWorld.m_PredictedEvents.clear();
+	m_RaceHelper.Init(this);
+}
+
 void CGameClient::OnConnected()
 {
 	const char *pConnectCaption = DemoPlayer()->IsPlaying() ? Localize("Preparing demo playback") : Localize("Connected");
 	const char *pLoadMapContent = Localize("Initializing map logic");
 	// render loading before skip is calculated
 	m_Menus.RenderLoading(pConnectCaption, pLoadMapContent, 0);
-	m_Layers.Init(Map(), false, true);
-	m_Collision.Init(Layers());
-	m_GameWorld.m_Core.InitSwitchers(m_Collision.m_HighestSwitchNumber);
-	m_GameWorld.m_PredictedEvents.clear();
-	m_RaceHelper.Init(this);
+	InitMapLayers();
 
 	// render loading before going through all components
 	m_Menus.RenderLoading(pConnectCaption, pLoadMapContent, 0);
