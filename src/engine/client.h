@@ -426,6 +426,9 @@ public:
 	virtual void ResetReplayScene(bool FromViewer, bool KeepCamera) = 0;
 	virtual void UpdateReplayViewer() = 0;
 	virtual void EndReplayScene() = 0;
+#if defined(CONF_VIDEORECORDER)
+	virtual void OnReplayVideoComplete(const char *pPath) = 0;
+#endif
 	virtual void ClearLiveInputForReplay() = 0;
 	virtual void OnConsoleInit() = 0;
 

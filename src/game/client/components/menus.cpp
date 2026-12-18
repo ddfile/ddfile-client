@@ -2272,6 +2272,15 @@ bool CMenus::RenderViewerVideoPopup(CUIRect Screen)
 	return true;
 }
 
+void CMenus::ShowDemoRenderComplete(const char *pPath)
+{
+	char aName[IO_MAX_PATH_LENGTH];
+	fs_split_file_extension(fs_filename(pPath), aName, sizeof(aName));
+	m_DemoRenderInput.Set(aName);
+	m_Popup = POPUP_RENDER_DONE;
+	SetActive(true);
+}
+
 void CMenus::PopupConfirmDemoReplaceVideo()
 {
 	char aBuf[IO_MAX_PATH_LENGTH];

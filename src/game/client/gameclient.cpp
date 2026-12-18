@@ -399,6 +399,13 @@ void CGameClient::EndReplayScene()
 		m_pLiveGameClient->m_DDFileViewer.SetNativeScene(nullptr);
 }
 
+#if defined(CONF_VIDEORECORDER)
+void CGameClient::OnReplayVideoComplete(const char *pPath)
+{
+	m_Menus.ShowDemoRenderComplete(pPath);
+}
+#endif
+
 void CGameClient::InitializeLanguage()
 {
 	// set the language

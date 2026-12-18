@@ -2857,7 +2857,10 @@ void CClient::Update()
 
 #if defined(CONF_VIDEORECORDER)
 	if(m_ReplayVideoReturn && (m_ReplayVideoStopRequested || !IVideo::Current()))
-		RestoreAfterInGameDemoVideo();
+	{
+		const bool Completed = !m_ReplayVideoStopRequested && !m_DemoPlayer.IsPlaying() && m_DemoPlayer.ErrorMessage()[0] == '\0';
+		RestoreAfterInGameDemoVideo(Completed);
+	}
 	if(m_ReplayVideoRequest)
 		StartInGameDemoVideo();
 #endif
@@ -4332,16 +4335,16 @@ void CClient::StartInGameDemoVideo()
 
 	const auto &Info = *m_DemoPlayer.Info();
 	m_ReplayVideoReturn.emplace(CReplayVideoReturn{
-		m_DemoPlayer.Filename(), m_ReplayStorageType, m_DemoPlayer.TakeFileIndex(), Info.m_NextTick,
+		m_DemoPlayer.Filename(), std::move(Request->m_VideoPath), m_ReplayStorageType, m_DemoPlayer.TakeFileIndex(), Info.m_NextTick,
 		m_DemoPlayer.SpeedIndex(), Info.m_Info.m_Speed, Info.m_Info.m_Paused,
 		g_Config.m_ClDemoSliceBegin, g_Config.m_ClDemoSliceEnd});
 	m_DemoPlayer.Stop();
 	Sound()->StopAll();
 	const char *pError = LoadInGameDemo(Request->m_CutPath.c_str(), IStorage::TYPE_SAVE, nullptr, std::nullopt, m_ReplaySceneFromViewer);
-	if(pError || !StartDemoVideo(Request->m_VideoPath.c_str()))
+	if(pError || !StartDemoVideo(m_ReplayVideoReturn->m_VideoPath.c_str()))
 	{
 		const std::string Error = pError ? pError : Localize("Could not start video rendering.");
-		RestoreAfterInGameDemoVideo();
+		RestoreAfterInGameDemoVideo(false);
 		AddWarning(SWarning(Localize("Render demo"), Error.c_str()));
 		return;
 	}
@@ -4350,7 +4353,7 @@ void CClient::StartInGameDemoVideo()
 		m_DemoPlayer.Pause();
 }
 
-void CClient::RestoreAfterInGameDemoVideo()
+void CClient::RestoreAfterInGameDemoVideo(bool Completed)
 {
 	auto Saved = std::exchange(m_ReplayVideoReturn, std::nullopt);
 	m_ReplayVideoStopRequested = false;
@@ -4368,6 +4371,8 @@ void CClient::RestoreAfterInGameDemoVideo()
 		m_DemoPlayer.Pause();
 	g_Config.m_ClDemoSliceBegin = Saved->m_SliceBegin;
 	g_Config.m_ClDemoSliceEnd = Saved->m_SliceEnd;
+	if(Completed && Storage()->FileExists(Saved->m_VideoPath.c_str(), IStorage::TYPE_SAVE))
+		m_pReplayScene->OnReplayVideoComplete(Saved->m_VideoPath.c_str());
 }
 
 const char *CClient::DemoPlayer_Render(const char *pFilename, int StorageType, const char *pVideoName, int SpeedIndex, bool StartPaused)

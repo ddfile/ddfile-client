@@ -930,7 +930,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 bool CMenus::CloseViewerCutPopup()
 {
 #if defined(CONF_VIDEORECORDER)
-	if(m_aViewerCutPath[0])
+	if(m_aViewerCutPath[0] || m_Popup == POPUP_RENDER_DONE)
 	{
 		m_aViewerCutPath[0] = '\0';
 		m_Popup = POPUP_NONE;

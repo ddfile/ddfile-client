@@ -600,6 +600,9 @@ public:
 	void UpdateReplayViewer() override;
 	CDDFileViewer *ReplayViewer() const;
 	void EndReplayScene() override;
+#if defined(CONF_VIDEORECORDER)
+	void OnReplayVideoComplete(const char *pPath) override;
+#endif
 	CGameConsole &GameConsole() { return m_pLiveGameClient ? m_pLiveGameClient->m_GameConsole : m_GameConsole; }
 	bool RenderReplayLoadingBackground();
 	void ClearLiveInputForReplay() override;

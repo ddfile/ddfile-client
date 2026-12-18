@@ -85,6 +85,7 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	struct CReplayVideoReturn
 	{
 		std::string m_Filename;
+		std::string m_VideoPath;
 		int m_StorageType;
 		CDemoPlayer::CFileIndex m_Index;
 		int m_NextTick;
@@ -98,7 +99,7 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	std::optional<CReplayVideoReturn> m_ReplayVideoReturn;
 	bool m_ReplayVideoStopRequested = false;
 	void StartInGameDemoVideo();
-	void RestoreAfterInGameDemoVideo();
+	void RestoreAfterInGameDemoVideo(bool Completed);
 	void AdvanceDemoVideoFrame();
 #endif
 	IEngineGraphics *m_pGraphics = nullptr;
