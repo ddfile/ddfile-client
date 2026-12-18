@@ -297,7 +297,8 @@ bool CSounds::IsPlaying(int SetId)
 
 ISound::CVoiceHandle CSounds::PlaySample(int Channel, int SampleId, int Flags, float Volume)
 {
-	if(GameClient()->m_SuppressEvents || (Channel == CHN_MUSIC && !g_Config.m_SndMusic) || SampleId == -1)
+	if(GameClient()->m_SuppressEvents || (Channel == CHN_MUSIC && !g_Config.m_SndMusic) || SampleId == -1 ||
+		(Client()->DemoPlayer_IsRenderingInGame() && Client()->State() == IClient::STATE_ONLINE))
 		return ISound::CVoiceHandle();
 
 	if(Channel == CHN_MUSIC)
@@ -308,7 +309,8 @@ ISound::CVoiceHandle CSounds::PlaySample(int Channel, int SampleId, int Flags, f
 
 ISound::CVoiceHandle CSounds::PlaySampleAt(int Channel, int SampleId, int Flags, float Volume, vec2 Position)
 {
-	if(GameClient()->m_SuppressEvents || (Channel == CHN_MUSIC && !g_Config.m_SndMusic) || SampleId == -1)
+	if(GameClient()->m_SuppressEvents || (Channel == CHN_MUSIC && !g_Config.m_SndMusic) || SampleId == -1 ||
+		(Client()->DemoPlayer_IsRenderingInGame() && Client()->State() == IClient::STATE_ONLINE))
 		return ISound::CVoiceHandle();
 
 	if(Channel == CHN_MUSIC)

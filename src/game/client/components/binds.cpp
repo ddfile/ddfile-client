@@ -138,6 +138,7 @@ bool CBinds::OnInput(const IInput::CEvent &Event)
 	if((Event.m_Flags & (IInput::FLAG_PRESS | IInput::FLAG_RELEASE)) == 0)
 		return false;
 
+	const CBinds &Source = m_pBindingSource ? *m_pBindingSource : *this;
 	const int KeyModifierMask = GetModifierMaskOfKey(Event.m_Key);
 	const int ModifierMask = GetModifierMask(Input()) & ~KeyModifierMask;
 
@@ -159,19 +160,20 @@ bool CBinds::OnInput(const IInput::CEvent &Event)
 		if(ActiveBind == m_vActiveBinds.end())
 		{
 			const auto &&OnKeyPress = [&](int Mask) {
-				const char *pBind = m_aapKeyBindings[Mask][Event.m_Key];
+				// Have to copy bind because it can unbind itself during ExecuteLineStroked
+				const std::string BindCopy = Source.m_aapKeyBindings[Mask][Event.m_Key];
 				if(g_Config.m_ClSubTickAiming)
 				{
-					if(str_comp("+fire", pBind) == 0 || str_comp("+hook", pBind) == 0)
+					if(str_comp("+fire", BindCopy.c_str()) == 0 || str_comp("+hook", BindCopy.c_str()) == 0)
 					{
 						m_MouseOnAction = true;
 					}
 				}
-				Console()->ExecuteLineStroked(1, pBind, IConsole::CLIENT_ID_UNSPECIFIED);
+				Console()->ExecuteLineStroked(true, BindCopy.c_str(), IConsole::CLIENT_ID_UNSPECIFIED);
 				m_vActiveBinds.emplace_back(Event.m_Key, Mask);
 			};
 
-			const CBindSlot Slot = GetBindForKeyPress(Event.m_Key, ModifierMask);
+			const CBindSlot Slot = Source.GetBindForKeyPress(Event.m_Key, ModifierMask);
 			if(Slot != EMPTY_BIND_SLOT)
 			{
 				OnKeyPress(Slot.m_ModifierMask);
@@ -182,9 +184,11 @@ bool CBinds::OnInput(const IInput::CEvent &Event)
 		{
 			// Repeat active bind while key is held down
 			// Have to check for nullptr again because the previous execute can unbind itself
-			if(m_aapKeyBindings[ActiveBind->m_ModifierMask][ActiveBind->m_Key])
+			if(Source.m_aapKeyBindings[ActiveBind->m_ModifierMask][ActiveBind->m_Key])
 			{
-				Console()->ExecuteLineStroked(1, m_aapKeyBindings[ActiveBind->m_ModifierMask][ActiveBind->m_Key], IConsole::CLIENT_ID_UNSPECIFIED);
+				// Have to copy bind because it can unbind itself during ExecuteLineStroked
+				const std::string BindCopy = Source.m_aapKeyBindings[ActiveBind->m_ModifierMask][ActiveBind->m_Key];
+				Console()->ExecuteLineStroked(true, BindCopy.c_str(), IConsole::CLIENT_ID_UNSPECIFIED);
 			}
 			Handled = true;
 		}
@@ -196,17 +200,19 @@ bool CBinds::OnInput(const IInput::CEvent &Event)
 			// Prevent binds from being deactivated while chat, console and menus are open, as these components will
 			// still allow key release events to be forwarded to this component, so the active binds can be cleared.
 			if(GameClient()->m_Chat.IsActive() ||
-				GameClient()->m_GameConsole.IsActive() ||
+				GameClient()->GameConsole().IsActive() ||
 				GameClient()->m_Menus.IsActive())
 			{
 				return;
 			}
 			// Have to check for nullptr again because the previous execute can unbind itself
-			if(!m_aapKeyBindings[Bind.m_ModifierMask][Bind.m_Key])
+			if(!Source.m_aapKeyBindings[Bind.m_ModifierMask][Bind.m_Key])
 			{
 				return;
 			}
-			Console()->ExecuteLineStroked(0, m_aapKeyBindings[Bind.m_ModifierMask][Bind.m_Key], IConsole::CLIENT_ID_UNSPECIFIED);
+			// Have to copy bind because it can unbind itself during ExecuteLineStroked
+			const std::string BindCopy = Source.m_aapKeyBindings[Bind.m_ModifierMask][Bind.m_Key];
+			Console()->ExecuteLineStroked(false, BindCopy.c_str(), IConsole::CLIENT_ID_UNSPECIFIED);
 		};
 
 		// Release active bind that uses this primary key

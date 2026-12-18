@@ -85,6 +85,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		char m_aOfficialBlob[97] = "";
 		char m_aOfficialRevision[33] = "";
 		int m_Camera = -1;
+		bool m_SingleFinisher = false;
 		int m_Rank = -1;
 		int m_TeamRank = -1;
 	};
@@ -173,7 +174,6 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	bool m_ArchiveOpen = false;
 	bool m_ArchivePickerOpen = false;
 	bool m_ControlsVisible = true;
-	int m_Mentions = 0;
 	bool m_DDNetHasNoReplay = false;
 	bool m_SharedArchiveMap = false;
 	bool m_FallBackToDDNet = false;
@@ -206,9 +206,18 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::optional<CReplayAnchor> m_SeekAnchor;
 	std::unique_ptr<CDemoPlayer> m_pPendingPlayer;
 	std::unique_ptr<CReplayMap> m_pPendingReplayMap;
+	CCollision *m_pSeekCollision = nullptr;
 	int m_ReplayCheckpoint = -1;
 	int m_SeekCheckpoint = -1;
 	int m_BestPositionCheckpoint = -1;
+	enum class ESeekRace
+	{
+		UNTRACKED,
+		BEFORE_START,
+		RUNNING,
+		FINISHED,
+	};
+	ESeekRace m_SeekRace = ESeekRace::UNTRACKED;
 	std::optional<vec2> m_PreviousSeekPosition;
 	std::chrono::steady_clock::time_point m_PositionDeadline;
 	CSeekRegion m_SeekRegion;
@@ -241,12 +250,14 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 
 	const char *PlayLocal(const char *pPath, bool UseVideo, const std::optional<CReplayAnchor> &Anchor = std::nullopt, bool *pWrongMap = nullptr);
 	const char *ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, std::optional<int> Tick);
+	bool CanUseNativePlayback() const;
 	void ClearPendingReplay();
 	void CompleteArchivePlayback();
 	void ShowArchiveError(const char *pError);
 	bool TryPublicFallback();
 	bool ArchiveLoading() const;
 	std::unique_ptr<CReplayMap> LoadReplayMap(CDemoPlayer &Player, const CMapInfo &MapInfo);
+	void LoadReplayMapGraphics(CReplayMap &Map);
 	void ReleaseReplayMap(std::unique_ptr<CReplayMap> &pMap);
 	void CancelArchiveRequest();
 	const char *ServerProject() const;
@@ -324,6 +335,11 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	float RenderReplayHud(const CGameInfo &Mode);
 	void RenderReplayCursor();
 	void RenderPlaybackUi(float PlayerStateBottom);
+	void RenderOpeningPanel(class CMenus &Menus);
+	CUi *Ui() const;
+	CGameClient *m_pNativeScene = nullptr;
+	bool m_ReplacingNativePlayback = false;
+	bool m_NativeWasPaused = false;
 	void CancelOpening();
 	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override;
 	void OnDemoPlayerRepeatedSnapshot(void *pData, int Size, int Tick) override;
@@ -343,10 +359,15 @@ public:
 	~CDDFileViewer() override;
 	int Sizeof() const override { return sizeof(*this); }
 	bool Active() const { return PlaybackVisible() || m_ArchiveOpen; }
-	bool PlaybackVisible() const { return m_pPlayer != nullptr; }
+	bool PlaybackVisible() const { return m_pPlayer || m_pNativeScene; }
 	bool Opening() const { return m_ArchiveOpen && ArchiveLoading(); }
 	bool ShowViewerButton() const;
-	bool ControlsVisible() const { return m_ControlsVisible; }
+	bool ControlsVisible() const;
+	bool IsNativePlayback() const { return m_pNativeScene != nullptr; }
+	int ArchiveCamera() const;
+	void SetNativeScene(CGameClient *pScene);
+	void RenderNativePlayback(class CMenus &Menus, CUIRect Screen);
+	bool HandleArchiveInput(const IInput::CEvent &Event);
 	bool ReplaySelectorOpen() const { return m_ReplaySelectorBind != EMPTY_BIND_SLOT; }
 	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
 	bool ShowWaitingControls() const { return m_ArchivePickerOpen && m_Archive.m_Source == 1 && m_DDFileAvailable && !m_pPlayer; }
@@ -377,7 +398,6 @@ public:
 	const char *RenderCut(const char *pCutPath, const char *pVideoName, int SpeedIndex, bool StartPaused);
 #endif
 	void Close();
-	void OnMention();
 	void ResetReplayEffects();
 	void OnInit() override;
 	void OnReset() override
