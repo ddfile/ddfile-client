@@ -125,13 +125,19 @@ void IHttpRequest::Wait()
 	});
 }
 
+void IHttpRequest::IfNoneMatch(const char *pEtag)
+{
+	HeaderString("If-None-Match", pEtag);
+	m_IfNoneMatch = true;
+}
+
 void IHttpRequest::OnValidation(bool Success)
 {
 	dbg_assert(m_ValidateBeforeOverwrite, "this function is illegal to call without having set ValidateBeforeOverwrite");
 	m_ValidateBeforeOverwrite = false;
 	if(Success)
 	{
-		if(m_IfModifiedSince >= 0 && m_StatusCode == 304) // 304 Not Modified
+		if((m_IfModifiedSince >= 0 || m_IfNoneMatch) && m_StatusCode == 304) // 304 Not Modified
 		{
 			(void)fs_remove(m_aDestAbsoluteTmp);
 			return;
@@ -351,10 +357,10 @@ void IHttpRequest::OnCompletionInternal(EHttpState State)
 		{
 			(void)fs_remove(m_aDestAbsoluteTmp);
 		}
-		else if(m_IfModifiedSince >= 0 && m_StatusCode == 304) // 304 Not Modified
+		else if((m_IfModifiedSince >= 0 || m_IfNoneMatch) && m_StatusCode == 304) // 304 Not Modified
 		{
 			(void)fs_remove(m_aDestAbsoluteTmp);
-			if(m_WriteToMemory)
+			if(m_WriteToMemory && !m_IfNoneMatch)
 			{
 				free(m_pBuffer);
 				m_pBuffer = nullptr;

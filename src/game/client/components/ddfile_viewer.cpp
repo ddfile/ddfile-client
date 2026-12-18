@@ -381,8 +381,8 @@ void CDDFileViewer::OnInit()
 				(str_startswith(pInfo->m_pName, "preview-map-") && str_endswith(pInfo->m_pName, ".map"))))
 		{
 			char aPath[IO_MAX_PATH_LENGTH];
-			const auto &[pStorage, pFolder] = *static_cast<std::pair<IStorage *, const char *> *>(pUser);
-			str_format(aPath, sizeof(aPath), "%s/%s", pFolder, pInfo->m_pName);
+			const auto &[pStorage, pCacheFolder] = *static_cast<std::pair<IStorage *, const char *> *>(pUser);
+			str_format(aPath, sizeof(aPath), "%s/%s", pCacheFolder, pInfo->m_pName);
 			pStorage->RemoveFile(aPath, Type);
 		}
 		return 0; }, &Directory);
@@ -1212,7 +1212,7 @@ void CDDFileViewer::StartDownload(int RunIndex, bool UseCache)
 	if(pCached && !pCached->m_Etag.empty())
 	{
 		// The archive must confirm access to the same version before we reuse it.
-		m_pArchiveRequest->HeaderString("If-None-Match", pCached->m_Etag.c_str());
+		m_pArchiveRequest->IfNoneMatch(pCached->m_Etag.c_str());
 		m_RevalidatingDemo = true;
 	}
 	AddArchiveAuthorization(*m_pArchiveRequest);
@@ -1385,8 +1385,9 @@ void CDDFileViewer::UpdateArchive()
 		FinishDownload(Status, false);
 		return;
 	}
-	pRequest->OnValidation(Status == 200);
-	if(std::exchange(m_RevalidatingDemo, false) && Status == 304)
+	const bool NotModified = std::exchange(m_RevalidatingDemo, false) && Status == 304;
+	pRequest->OnValidation(Status == 200 || NotModified);
+	if(NotModified)
 	{
 		const auto *pCached = FindCachedDemo();
 		if(pCached && pCached->m_Etag == pRequest->ResultEtag())

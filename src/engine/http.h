@@ -63,6 +63,8 @@ public:
 	void LogProgress(HTTPLOG LogProgress) { m_LogProgress = LogProgress; }
 	void SkipByFileTime(bool SkipByFileTime) { m_SkipByFileTime = SkipByFileTime; }
 	void IfModifiedSince(int64_t Timestamp) { m_IfModifiedSince = Timestamp; }
+	// The caller verifies a 304 response and reuses its own cached file.
+	void IfNoneMatch(const char *pEtag);
 	void IpResolve(IPRESOLVE IpResolve) { m_IpResolve = IpResolve; }
 	void FailOnErrorStatus(bool FailOnErrorStatus) { m_FailOnErrorStatus = FailOnErrorStatus; }
 	// bestclient
@@ -167,6 +169,7 @@ protected:
 	bool m_ValidateBeforeOverwrite = false;
 	std::optional<SHA256_DIGEST> m_ExpectedSha256 = std::nullopt;
 	int64_t m_IfModifiedSince = -1;
+	bool m_IfNoneMatch = false;
 
 	// Result
 	std::optional<SHA256_DIGEST> m_ActualSha256 = std::nullopt;
