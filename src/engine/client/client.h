@@ -205,8 +205,9 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	char m_aaSnapshotIncomingData[NUM_DUMMIES][CSnapshot::MAX_SIZE];
 	int m_aSnapshotIncomingDataSize[NUM_DUMMIES] = {0, 0};
 
-	CSnapshotStorage::CHolder m_aDemorecSnapshotHolders[NUM_SNAPSHOT_TYPES];
-	CSnapshotBuffer m_aaDemorecSnapshotData[NUM_SNAPSHOT_TYPES][2];
+	CSnapshotBuffer m_aDemoSnapshotData[NUM_SNAPSHOT_TYPES];
+	CSnapshotBuffer *m_apDemoSnapshots[NUM_SNAPSHOT_TYPES];
+	const CSnapshot *GameSnapshot(int SnapId) const;
 
 	CSnapshotDelta m_SnapshotDelta;
 	CSnapshotDelta m_SnapshotDeltaSixup;

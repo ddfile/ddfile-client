@@ -126,7 +126,6 @@ CClient::CClient() :
 	mem_zero(m_aapSnapshots, sizeof(m_aapSnapshots));
 	for(auto &SnapshotStorage : m_aSnapshotStorage)
 		SnapshotStorage.Init();
-	mem_zero(m_aDemorecSnapshotHolders, sizeof(m_aDemorecSnapshotHolders));
 	m_CurrentServerInfo = {};
 	mem_zero(&m_Checksum, sizeof(m_Checksum));
 	for(auto &GameTime : m_aGameTime)
@@ -914,10 +913,18 @@ void CClient::LoadDebugFont()
 
 // ---
 
-IClient::CSnapItem CClient::SnapGetItem(int SnapId, int Index) const
+const CSnapshot *CClient::GameSnapshot(int SnapId) const
 {
 	dbg_assert(SnapId >= 0 && SnapId < NUM_SNAPSHOT_TYPES, "invalid SnapId");
-	const CSnapshot *pSnapshot = m_aapSnapshots[g_Config.m_ClDummy][SnapId]->m_pAltSnap;
+	if(UsesDemoState(g_Config.m_ClDummy))
+		return m_apDemoSnapshots[SnapId]->AsSnapshot();
+	const auto *pHolder = m_aapSnapshots[g_Config.m_ClDummy][SnapId];
+	return pHolder ? pHolder->m_pAltSnap : nullptr;
+}
+
+IClient::CSnapItem CClient::SnapGetItem(int SnapId, int Index) const
+{
+	const CSnapshot *pSnapshot = GameSnapshot(SnapId);
 	const CSnapshotItem *pSnapshotItem = pSnapshot->GetItem(Index);
 	CSnapItem Item;
 	Item.m_Type = pSnapshot->GetItemType(Index);
@@ -929,18 +936,14 @@ IClient::CSnapItem CClient::SnapGetItem(int SnapId, int Index) const
 
 const void *CClient::SnapFindItem(int SnapId, int Type, int Id) const
 {
-	if(!m_aapSnapshots[g_Config.m_ClDummy][SnapId])
-		return nullptr;
-
-	return m_aapSnapshots[g_Config.m_ClDummy][SnapId]->m_pAltSnap->FindItem(Type, Id);
+	const CSnapshot *pSnapshot = GameSnapshot(SnapId);
+	return pSnapshot ? pSnapshot->FindItem(Type, Id) : nullptr;
 }
 
 int CClient::SnapNumItems(int SnapId) const
 {
-	dbg_assert(SnapId >= 0 && SnapId < NUM_SNAPSHOT_TYPES, "invalid SnapId");
-	if(!m_aapSnapshots[g_Config.m_ClDummy][SnapId])
-		return 0;
-	return m_aapSnapshots[g_Config.m_ClDummy][SnapId]->m_pAltSnap->NumItems();
+	const CSnapshot *pSnapshot = GameSnapshot(SnapId);
+	return pSnapshot ? pSnapshot->NumItems() : 0;
 }
 
 void CClient::SnapSetStaticsize(int ItemType, int Size)
@@ -975,7 +978,7 @@ void CClient::RenderDebug()
 	Graphics()->MapScreenToSize(Graphics()->ScreenWidth(), Graphics()->ScreenHeight());
 	Graphics()->QuadsBegin();
 
-	str_format(aBuffer, sizeof(aBuffer), "Game/predicted tick: %d/%d", m_aCurGameTick[g_Config.m_ClDummy], m_aPredTick[g_Config.m_ClDummy]);
+	str_format(aBuffer, sizeof(aBuffer), "Game/predicted tick: %d/%d", GameTick(g_Config.m_ClDummy), m_aPredTick[g_Config.m_ClDummy]);
 	Graphics()->QuadsText(2, 2, FontSize, aBuffer);
 
 	str_format(aBuffer, sizeof(aBuffer), "Prediction time: %d ms", GetPredictionTime());
@@ -1040,11 +1043,12 @@ void CClient::RenderDebug()
 				Row++;
 			}
 		}
+		const CSnapshot *pSnapshot = GameSnapshot(SNAP_CURRENT);
 		for(int i = CSnapshot::MAX_TYPE; i > (CSnapshot::MAX_TYPE - 64); i--)
 		{
-			if(SnapshotDelta()->GetDataRate(i) && m_aapSnapshots[g_Config.m_ClDummy][IClient::SNAP_CURRENT])
+			if(SnapshotDelta()->GetDataRate(i) && pSnapshot)
 			{
-				const int Type = m_aapSnapshots[g_Config.m_ClDummy][IClient::SNAP_CURRENT]->m_pAltSnap->GetExternalItemType(i);
+				const int Type = pSnapshot->GetExternalItemType(i);
 				if(Type == UUID_INVALID)
 				{
 					str_format(
@@ -2758,8 +2762,8 @@ void CClient::OnDemoPlayerSnapshot(void *pData, int Size, int Tick)
 {
 	// update ticks, they could have changed
 	const CDemoPlayer::CPlaybackInfo *pInfo = m_DemoPlayer.Info();
-	m_aCurGameTick[0] = pInfo->m_Info.m_CurrentTick;
-	m_aPrevGameTick[0] = pInfo->m_PreviousTick;
+	m_DemoTime.m_CurrentTick = pInfo->m_Info.m_CurrentTick;
+	m_DemoTime.m_PreviousTick = pInfo->m_PreviousTick;
 
 	// create a verified and unpacked snapshot
 	CSnapshotBuffer AltSnapBuffer;
@@ -2785,9 +2789,8 @@ void CClient::OnDemoPlayerSnapshot(void *pData, int Size, int Tick)
 	}
 
 	// handle snapshots after validation
-	std::swap(m_aapSnapshots[0][SNAP_PREV], m_aapSnapshots[0][SNAP_CURRENT]);
-	mem_copy(m_aapSnapshots[0][SNAP_CURRENT]->m_pSnap, pData, Size);
-	mem_copy(m_aapSnapshots[0][SNAP_CURRENT]->m_pAltSnap, &AltSnapBuffer, AltSnapSize);
+	std::swap(m_apDemoSnapshots[SNAP_PREV], m_apDemoSnapshots[SNAP_CURRENT]);
+	mem_copy(m_apDemoSnapshots[SNAP_CURRENT]->m_aData, &AltSnapBuffer, AltSnapSize);
 
 	GameClient()->OnNewSnapshot(false);
 }
@@ -2817,11 +2820,7 @@ void CClient::UpdateDemoIntraTimers()
 {
 	// update timers
 	const CDemoPlayer::CPlaybackInfo *pInfo = m_DemoPlayer.Info();
-	m_aCurGameTick[0] = pInfo->m_Info.m_CurrentTick;
-	m_aPrevGameTick[0] = pInfo->m_PreviousTick;
-	m_aGameIntraTick[0] = pInfo->m_IntraTick;
-	m_aGameTickTime[0] = pInfo->m_TickTime;
-	m_aGameIntraTickSincePrev[0] = pInfo->m_IntraTickSincePrev;
+	m_DemoTime = {pInfo->m_PreviousTick, pInfo->m_Info.m_CurrentTick, pInfo->m_IntraTick, pInfo->m_TickTime, pInfo->m_IntraTickSincePrev};
 }
 
 void CClient::Update()
@@ -2849,13 +2848,7 @@ void CClient::Update()
 #endif
 
 			m_DemoPlayer.Update();
-
-			// update timers
-			const CDemoPlayer::CPlaybackInfo *pInfo = m_DemoPlayer.Info();
-			m_aCurGameTick[0] = pInfo->m_Info.m_CurrentTick;
-			m_aPrevGameTick[0] = pInfo->m_PreviousTick;
-			m_aGameIntraTick[0] = pInfo->m_IntraTick;
-			m_aGameTickTime[0] = pInfo->m_TickTime;
+			UpdateDemoIntraTimers();
 		}
 		else
 		{
@@ -4133,23 +4126,13 @@ const char *CClient::DemoPlayer_Play(const char *pFilename, int StorageType)
 	m_CurrentServerInfo.m_MapCrc = pMapInfo->m_Crc;
 	m_CurrentServerInfo.m_MapSize = pMapInfo->m_Size;
 
-	// enter demo playback state
-	SetState(IClient::STATE_DEMOPLAYBACK);
-
-	GameClient()->OnConnected();
-
-	// setup buffers
-	mem_zero(m_aaDemorecSnapshotData, sizeof(m_aaDemorecSnapshotData));
-
+	m_DemoTime = {};
+	mem_zero(m_aDemoSnapshotData, sizeof(m_aDemoSnapshotData));
 	for(int SnapshotType = 0; SnapshotType < NUM_SNAPSHOT_TYPES; SnapshotType++)
-	{
-		m_aapSnapshots[0][SnapshotType] = &m_aDemorecSnapshotHolders[SnapshotType];
-		m_aapSnapshots[0][SnapshotType]->m_pSnap = m_aaDemorecSnapshotData[SnapshotType][0].AsSnapshot();
-		m_aapSnapshots[0][SnapshotType]->m_pAltSnap = m_aaDemorecSnapshotData[SnapshotType][1].AsSnapshot();
-		m_aapSnapshots[0][SnapshotType]->m_SnapSize = 0;
-		m_aapSnapshots[0][SnapshotType]->m_AltSnapSize = 0;
-		m_aapSnapshots[0][SnapshotType]->m_Tick = -1;
-	}
+		m_apDemoSnapshots[SnapshotType] = &m_aDemoSnapshotData[SnapshotType];
+
+	SetState(IClient::STATE_DEMOPLAYBACK);
+	GameClient()->OnConnected();
 
 	m_DemoPlayer.Play();
 	GameClient()->OnEnterGame();

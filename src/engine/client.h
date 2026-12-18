@@ -95,6 +95,15 @@ protected:
 	float m_aGameIntraTick[NUM_DUMMIES] = {0.0f, 0.0f};
 	float m_aGameTickTime[NUM_DUMMIES] = {0.0f, 0.0f};
 	float m_aGameIntraTickSincePrev[NUM_DUMMIES] = {0.0f, 0.0f};
+	struct
+	{
+		int m_PreviousTick = 0;
+		int m_CurrentTick = 0;
+		float m_IntraTick = 0.0f;
+		float m_TickTime = 0.0f;
+		float m_IntraTickSincePrev = 0.0f;
+	} m_DemoTime;
+	bool UsesDemoState(int Conn) const { return Conn == CONN_MAIN && m_State == STATE_DEMOPLAYBACK; }
 
 	int m_aPredTick[NUM_DUMMIES] = {0, 0};
 	float m_aPredIntraTick[NUM_DUMMIES] = {0.0f, 0.0f};
@@ -156,11 +165,11 @@ public:
 	 * Tick of the second to most recently received snapshot (usually 2
 	 * less than `GameTick`).
 	 */
-	int PrevGameTick(int Conn) const { return m_aPrevGameTick[Conn]; }
+	int PrevGameTick(int Conn) const { return UsesDemoState(Conn) ? m_DemoTime.m_PreviousTick : m_aPrevGameTick[Conn]; }
 	/**
 	 * Tick of most recently received snapshot.
 	 */
-	int GameTick(int Conn) const { return m_aCurGameTick[Conn]; }
+	int GameTick(int Conn) const { return UsesDemoState(Conn) ? m_DemoTime.m_CurrentTick : m_aCurGameTick[Conn]; }
 	/**
 	 * The tick we should predict to. Comes from a magic black box called
 	 * "smooth time".
@@ -170,7 +179,7 @@ public:
 	 * Linear interpolation parameter between `PrevGameTick` (0) and
 	 * `GameTick` (1). Can be outside the interval [0, 1].
 	 */
-	float IntraGameTick(int Conn) const { return m_aGameIntraTick[Conn]; }
+	float IntraGameTick(int Conn) const { return UsesDemoState(Conn) ? m_DemoTime.m_IntraTick : m_aGameIntraTick[Conn]; }
 	/**
 	 * Linear interpolation parameter between `PredGameTick - 1` (0) and
 	 * `PredGameTick` (1). Can be outside the interval [0, 1].
@@ -179,11 +188,11 @@ public:
 	/**
 	 * (Fractional) ticks since `PrevGameTick`.
 	 */
-	float IntraGameTickSincePrev(int Conn) const { return m_aGameIntraTickSincePrev[Conn]; }
+	float IntraGameTickSincePrev(int Conn) const { return UsesDemoState(Conn) ? m_DemoTime.m_IntraTickSincePrev : m_aGameIntraTickSincePrev[Conn]; }
 	/**
 	 * Time in seconds since the second to most recently received snapshot.
 	 */
-	float GameTickTime(int Conn) const { return m_aGameTickTime[Conn]; }
+	float GameTickTime(int Conn) const { return UsesDemoState(Conn) ? m_DemoTime.m_TickTime : m_aGameTickTime[Conn]; }
 	/**
 	 * 50
 	 */
