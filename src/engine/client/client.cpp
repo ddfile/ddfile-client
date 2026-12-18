@@ -4179,6 +4179,14 @@ bool CClient::DemoPlayer_CanPlayInGame() const
 	return State() == STATE_ONLINE && !DummyConnected() && !DummyConnecting() && !g_Config.m_ClDummy && !IsSixup();
 }
 
+IGameClient *CClient::DemoPlayer_FindInGameScene(const CMapInfo &Info) const
+{
+	const IMap *pMap = m_pReplayScene ? m_pReplayScene->Map() : nullptr;
+	if(!pMap || !pMap->IsLoaded() || !Info.m_Sha256 || pMap->Sha256() != *Info.m_Sha256 || str_comp(pMap->FullName(), Info.m_aName) != 0)
+		return nullptr;
+	return m_pReplayScene.get();
+}
+
 const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex, std::optional<int> StartTick, bool FromViewer)
 {
 	if(!DemoPlayer_CanPlayInGame() || (m_DemoPlayer.IsPlaying() && !(FromViewer && m_ReplaySceneFromViewer && !DemoPlayer_IsRenderingInGame())))
@@ -4197,10 +4205,7 @@ const char *CClient::LoadInGameDemo(const char *pFilename, int StorageType, cons
 		m_DemoPlayer.Stop();
 		return "Experimental playback requires a 0.6 demo";
 	}
-	const IMap *pCurrentReplayMap = m_pReplayScene ? m_pReplayScene->Map() : nullptr;
-	const bool SameMap = pCurrentReplayMap && pCurrentReplayMap->IsLoaded() && str_comp(pCurrentReplayMap->FullName(), Info.m_aName) == 0 &&
-		Info.m_Sha256 && pCurrentReplayMap->Sha256() == *Info.m_Sha256;
-	if(!SameMap)
+	if(!DemoPlayer_FindInGameScene(Info))
 	{
 		auto pReplayMap = CreateMap();
 		if(const char *pError = LoadDemoMap(pReplayMap.get()))

@@ -523,6 +523,7 @@ public:
 
 	const char *DemoPlayer_Play(const char *pFilename, int StorageType) override;
 	bool DemoPlayer_CanPlayInGame() const override;
+	IGameClient *DemoPlayer_FindInGameScene(const CMapInfo &Info) const override;
 	const char *DemoPlayer_PlayInGame(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex = nullptr, std::optional<int> StartTick = std::nullopt, bool FromViewer = false) override;
 	bool DemoPlayer_RequestInGameClose() override;
 	bool DemoPlayer_IsInGame() const override { return m_ReplaySceneActive; }

@@ -680,8 +680,9 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, bool UseVideo, const std
 		pPlayer->Stop();
 		return Localize("The demo changed before it could be opened.");
 	}
+	auto *pScene = CanUseNativePlayback() ? static_cast<CGameClient *>(Client()->DemoPlayer_FindInGameScene(Map)) : nullptr;
 	std::unique_ptr<CReplayMap> pReplayMap;
-	if(!SameSha256)
+	if(!SameSha256 && !pScene)
 	{
 		pReplayMap = LoadReplayMap(*pPlayer, Map);
 		if(!pReplayMap)
@@ -691,20 +692,26 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, bool UseVideo, const std
 		}
 	}
 
-	const auto &From = m_pNativeScene ? *m_pNativeScene->Collision() : m_pReplayMap ? m_pReplayMap->m_Collision : *GameClient()->Collision();
-	const bool SameNativeMap = m_pNativeScene && Map.m_Sha256 && *Map.m_Sha256 == m_pNativeScene->Map()->Sha256();
-	const auto &To = SameNativeMap ? From : pReplayMap ? pReplayMap->m_Collision : *GameClient()->Collision();
 	const int Camera = m_Archive.m_Index >= 0 ? m_Archive.m_Runs[m_Archive.m_Index].m_Camera : -1;
-	if(!Anchor || (str_comp(Header.m_aType, "server") == 0 && Camera < 0) ||
-		(&From != &To && !SameReplaySection(From, To, Anchor->m_Position)))
+	if(!Anchor || (str_comp(Header.m_aType, "server") == 0 && Camera < 0))
 	{
 		if(Anchor)
-			log_info("ddfile/viewer", "position search skipped: %s", str_comp(Header.m_aType, "server") == 0 && Camera < 0 ? "no recorded player" : "different map section");
+			log_info("ddfile/viewer", "position search skipped: no recorded player");
+		return ActivateReplay(std::move(pPlayer), std::move(pReplayMap), std::nullopt);
+	}
+
+	const auto &From = m_pNativeScene ? *m_pNativeScene->Collision() : m_pReplayMap ? m_pReplayMap->m_Collision : *GameClient()->Collision();
+	auto &To = pScene ? *pScene->Collision() : pReplayMap ? pReplayMap->m_Collision :
+								*GameClient()->Collision();
+	if(&From != &To && !SameReplaySection(From, To, Anchor->m_Position))
+	{
+		log_info("ddfile/viewer", "position search skipped: different map section");
 		return ActivateReplay(std::move(pPlayer), std::move(pReplayMap), std::nullopt);
 	}
 
 	m_SeekAnchor = Anchor;
 	m_SeekRegion.Build(From, To, Anchor->m_Position);
+	m_pSeekCollision = &To;
 	m_pPendingPlayer = std::move(pPlayer);
 	m_pPendingReplayMap = std::move(pReplayMap);
 	m_PositionDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
@@ -721,13 +728,18 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, bool UseVideo, const std
 	return Localize("The demo contains no playable frames.");
 }
 
+bool CDDFileViewer::CanUseNativePlayback() const
+{
+	return m_ArchiveOpen &&
+#if defined(CONF_VIDEORECORDER)
+	       !m_VideoReturn &&
+#endif
+	       Client()->DemoPlayer_CanPlayInGame();
+}
+
 const char *CDDFileViewer::ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, std::optional<int> Tick)
 {
-	if(m_ArchiveOpen &&
-#if defined(CONF_VIDEORECORDER)
-		!m_VideoReturn &&
-#endif
-		Client()->DemoPlayer_CanPlayInGame())
+	if(CanUseNativePlayback())
 	{
 		const bool Replacing = IsNativePlayback();
 		const int SpeedIndex = static_cast<CDemoPlayer *>(DemoPlayer())->SpeedIndex();
@@ -759,6 +771,16 @@ const char *CDDFileViewer::ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, 
 		return nullptr;
 	}
 
+	const CMapInfo &Map = *pPlayer->GetMapInfo();
+	if(!pReplayMap && (!Map.m_Sha256 || *Map.m_Sha256 != GameClient()->Map()->Sha256()))
+	{
+		pReplayMap = LoadReplayMap(*pPlayer, Map);
+		if(!pReplayMap)
+		{
+			pPlayer->Stop();
+			return Localize("The map version from this demo is unavailable.");
+		}
+	}
 	const int PreviousCheckpoint = m_ReplayCheckpoint;
 	auto PreviousFrame = std::exchange(m_Previous, CFrame{});
 	auto CurrentFrame = std::exchange(m_Current, CFrame{});
@@ -800,6 +822,8 @@ const char *CDDFileViewer::ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, 
 		m_pPlayer->Stop();
 	}
 	m_pPlayer = std::move(pPlayer);
+	if(m_pReplayMap)
+		LoadReplayMapGraphics(*m_pReplayMap);
 	m_SliceBegin = m_SliceEnd = -1;
 	ReleaseReplayMap(pPreviousReplayMap);
 	m_ArchiveBehindPicker.reset();
@@ -827,6 +851,7 @@ void CDDFileViewer::ClearPendingReplay()
 	m_PendingReplayTuning.reset();
 	m_PendingReplayTeams.reset();
 	m_SeekAnchor.reset();
+	m_pSeekCollision = nullptr;
 	ReleaseReplayMap(m_pPendingReplayMap);
 }
 
@@ -852,17 +877,22 @@ std::unique_ptr<CDDFileViewer::CReplayMap> CDDFileViewer::LoadReplayMap(CDemoPla
 		Storage()->RemoveFile(pReplayMap->m_aPath, IStorage::TYPE_SAVE);
 		return nullptr;
 	}
-	pReplayMap->m_Layers.Init(pReplayMap->m_pMap.get(), false, true);
+	pReplayMap->m_Layers.Init(pReplayMap->m_pMap.get(), false, false);
 	pReplayMap->m_Collision.Init(&pReplayMap->m_Layers);
-	pReplayMap->m_Images.OnInterfacesInit(GameClient());
-	pReplayMap->m_Images.LoadBackground(&pReplayMap->m_Layers, pReplayMap->m_pMap.get(), true);
-	pReplayMap->m_Envelope = CEnvelopeState(pReplayMap->m_pMap.get(), false);
-	pReplayMap->m_Background.OnInit(Graphics(), TextRender(), RenderMap());
-	pReplayMap->m_Background.Load(RENDERTYPE_BACKGROUND, &pReplayMap->m_Layers, &pReplayMap->m_Images, &pReplayMap->m_Envelope, std::nullopt);
-	pReplayMap->m_Foreground.OnInit(Graphics(), TextRender(), RenderMap());
-	pReplayMap->m_Foreground.Load(RENDERTYPE_FOREGROUND, &pReplayMap->m_Layers, &pReplayMap->m_Images, &pReplayMap->m_Envelope, std::nullopt);
-	log_info("ddfile/viewer", "using the map embedded in the replay");
 	return pReplayMap;
+}
+
+void CDDFileViewer::LoadReplayMapGraphics(CReplayMap &Map)
+{
+	Map.m_Layers.Init(Map.m_pMap.get(), false, true);
+	Map.m_Images.OnInterfacesInit(GameClient());
+	Map.m_Images.LoadBackground(&Map.m_Layers, Map.m_pMap.get(), true);
+	Map.m_Envelope = CEnvelopeState(Map.m_pMap.get(), false);
+	Map.m_Background.OnInit(Graphics(), TextRender(), RenderMap());
+	Map.m_Background.Load(RENDERTYPE_BACKGROUND, &Map.m_Layers, &Map.m_Images, &Map.m_Envelope, std::nullopt);
+	Map.m_Foreground.OnInit(Graphics(), TextRender(), RenderMap());
+	Map.m_Foreground.Load(RENDERTYPE_FOREGROUND, &Map.m_Layers, &Map.m_Images, &Map.m_Envelope, std::nullopt);
+	log_info("ddfile/viewer", "using the map embedded in the replay");
 }
 
 void CDDFileViewer::ReleaseReplayMap(std::unique_ptr<CReplayMap> &pMap)
@@ -2520,7 +2550,7 @@ void CDDFileViewer::ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick)
 			break;
 
 		auto Character = *pCharacter;
-		auto &Collision = m_pPendingReplayMap ? m_pPendingReplayMap->m_Collision : *GameClient()->Collision();
+		auto &Collision = *m_pSeekCollision;
 		EvolveReplayCharacter(Character, Tick, Collision);
 		const vec2 Position(Character.m_X, Character.m_Y);
 		m_SeekCheckpoint = CheckpointAt(Collision, Position, m_SeekCheckpoint, m_PreviousSeekPosition);
@@ -2567,6 +2597,7 @@ void CDDFileViewer::FindStartPosition()
 		const int LeadIn = m_ArchiveBehindPicker ? 0 : SERVER_TICK_SPEED;
 		const int WantedTick = m_BestPositionTick >= 0 ? std::max(FirstTick, m_BestPositionTick - LeadIn) : FirstTick;
 		m_SeekAnchor.reset();
+		m_pSeekCollision = nullptr;
 		const char *pError = ActivateReplay(std::move(pPlayer), std::move(m_pPendingReplayMap), WantedTick);
 		if(pError)
 		{

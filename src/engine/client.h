@@ -25,6 +25,7 @@
 
 class CSnapshot;
 class CSnapshotBuffer;
+class IGameClient;
 class IMap;
 struct SWarning;
 
@@ -240,6 +241,7 @@ public:
 	virtual void Quit() = 0;
 	virtual const char *DemoPlayer_Play(const char *pFilename, int StorageType) = 0;
 	virtual bool DemoPlayer_CanPlayInGame() const = 0;
+	virtual IGameClient *DemoPlayer_FindInGameScene(const CMapInfo &Info) const = 0;
 	virtual const char *DemoPlayer_PlayInGame(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex = nullptr, std::optional<int> StartTick = std::nullopt, bool FromViewer = false) = 0;
 	virtual bool DemoPlayer_RequestInGameClose() = 0;
 	virtual bool DemoPlayer_IsInGame() const = 0;

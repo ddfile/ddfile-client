@@ -206,6 +206,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	std::optional<CReplayAnchor> m_SeekAnchor;
 	std::unique_ptr<CDemoPlayer> m_pPendingPlayer;
 	std::unique_ptr<CReplayMap> m_pPendingReplayMap;
+	CCollision *m_pSeekCollision = nullptr;
 	int m_ReplayCheckpoint = -1;
 	int m_SeekCheckpoint = -1;
 	int m_BestPositionCheckpoint = -1;
@@ -241,12 +242,14 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 
 	const char *PlayLocal(const char *pPath, bool UseVideo, const std::optional<CReplayAnchor> &Anchor = std::nullopt, bool *pWrongMap = nullptr);
 	const char *ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, std::optional<int> Tick);
+	bool CanUseNativePlayback() const;
 	void ClearPendingReplay();
 	void CompleteArchivePlayback();
 	void ShowArchiveError(const char *pError);
 	bool TryPublicFallback();
 	bool ArchiveLoading() const;
 	std::unique_ptr<CReplayMap> LoadReplayMap(CDemoPlayer &Player, const CMapInfo &MapInfo);
+	void LoadReplayMapGraphics(CReplayMap &Map);
 	void ReleaseReplayMap(std::unique_ptr<CReplayMap> &pMap);
 	void CancelArchiveRequest();
 	const char *ServerProject() const;
