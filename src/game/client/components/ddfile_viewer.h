@@ -353,6 +353,7 @@ public:
 	bool ShowViewerButton() const;
 	bool ControlsVisible() const;
 	bool IsNativePlayback() const { return m_pNativeScene != nullptr; }
+	int ArchiveCamera() const;
 	void SetNativeScene(CGameClient *pScene);
 	void RenderNativePlayback(class CMenus &Menus, CUIRect Screen);
 	bool HandleArchiveInput(const IInput::CEvent &Event);

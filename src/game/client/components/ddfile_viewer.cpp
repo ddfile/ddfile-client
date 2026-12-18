@@ -2412,12 +2412,16 @@ vec2 CDDFileViewer::CharacterPosition(int Id) const
 	return mix(vec2(Previous.m_X, Previous.m_Y), vec2(Current.m_X, Current.m_Y), std::clamp(m_pPlayer->Info()->m_IntraTick, 0.0f, 1.0f));
 }
 
+int CDDFileViewer::ArchiveCamera() const
+{
+	return m_Archive.m_Index >= 0 ? m_Archive.m_Runs[m_Archive.m_Index].m_Camera : -1;
+}
+
 int CDDFileViewer::RecordedPlayer() const
 {
 	const auto &Archive = DisplayedArchive();
-	if(Archive.m_Index >= 0 && Archive.m_Runs[Archive.m_Index].m_Camera >= 0)
-		return Archive.m_Runs[Archive.m_Index].m_Camera;
-	return m_Current.m_LocalId;
+	const int Camera = Archive.m_Index >= 0 ? Archive.m_Runs[Archive.m_Index].m_Camera : -1;
+	return Camera >= 0 ? Camera : m_Current.m_LocalId;
 }
 
 int CDDFileViewer::ReplayFocus() const

@@ -312,11 +312,11 @@ std::unique_ptr<IGameClient> CGameClient::CreateReplayScene()
 	pReplay->m_HudSkin = m_HudSkin;
 	pReplay->m_ExtrasSkin = m_ExtrasSkin;
 	pReplay->InitComponents();
-	const CComponent *apReplayComponents[] = {&pReplay->m_Skins, &pReplay->m_Skins7, &pReplay->m_MapImages, &pReplay->m_Effects,
+	const CComponent *apReplayComponents[] = {&pReplay->m_Skins, &pReplay->m_Skins7, &pReplay->m_CountryFlags, &pReplay->m_MapImages, &pReplay->m_Effects,
 		&pReplay->m_Binds, &pReplay->m_Binds.m_SpecialBinds, &pReplay->m_Controls, &pReplay->m_Camera, &pReplay->m_Sounds, &pReplay->m_Particles,
-		&pReplay->m_MapLayersBackground, &pReplay->m_Particles.m_RenderTrail, &pReplay->m_Items, &pReplay->m_Players,
+		&pReplay->m_Background, &pReplay->m_MapLayersBackground, &pReplay->m_Particles.m_RenderTrail, &pReplay->m_Items, &pReplay->m_Players,
 		&pReplay->m_MapLayersForeground, &pReplay->m_Particles.m_RenderExplosions, &pReplay->m_NamePlates,
-		&pReplay->m_Particles.m_RenderExtra, &pReplay->m_Particles.m_RenderGeneral, &pReplay->m_FreezeBars, &pReplay->m_Hud, &pReplay->m_Menus, &pReplay->m_GameConsole};
+		&pReplay->m_Particles.m_RenderExtra, &pReplay->m_Particles.m_RenderGeneral, &pReplay->m_FreezeBars, &pReplay->m_Hud, &pReplay->m_Spectator, &pReplay->m_Scoreboard, &pReplay->m_Menus, &pReplay->m_GameConsole};
 	const auto RemoveUnusedComponents = [&](CComponent *pComponent) {
 		return std::find(std::begin(apReplayComponents), std::end(apReplayComponents), pComponent) == std::end(apReplayComponents);
 	};
@@ -330,6 +330,8 @@ std::unique_ptr<IGameClient> CGameClient::CreateReplayScene()
 	std::replace(pReplay->m_vpInput.begin(), pReplay->m_vpInput.end(), &pReplay->m_GameConsole, &m_GameConsole);
 	pReplay->m_Binds.SetBindingSource(m_Binds);
 	pReplay->m_Camera.OnConsoleInit();
+	pReplay->m_Spectator.OnConsoleInit();
+	pReplay->m_Scoreboard.OnConsoleInit();
 	m_GameConsole.RegisterCommands(*pReplay->Console());
 	ConfigManager()->RegisterReplayConfigCommands(*pReplay->Console());
 	pReplay->m_GameWorld.Init(pReplay->Collision(), pReplay->m_aTuningList, &pReplay->m_MapBugs);
@@ -358,12 +360,20 @@ void CGameClient::ResetReplayScene(bool FromViewer)
 {
 	ResetGameState();
 	m_Camera.OnReset();
+	m_Spectator.OnReset();
+	m_Scoreboard.OnReset();
 	m_Menus.SetActive(true);
 	m_GameWorld.m_Core.InitSwitchers(m_Collision.m_HighestSwitchNumber);
 	LoadMapSettings();
 	GameConsole().SetReplayScene(this);
 	if(FromViewer)
-		m_pLiveGameClient->m_DDFileViewer.SetNativeScene(this);
+	{
+		auto &Viewer = m_pLiveGameClient->m_DDFileViewer;
+		Viewer.SetNativeScene(this);
+		const int Camera = Viewer.ArchiveCamera();
+		if(Camera >= 0 && Camera < MAX_CLIENTS)
+			m_DemoSpecId = Camera;
+	}
 }
 
 void CGameClient::UpdateReplayViewer()
