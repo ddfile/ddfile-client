@@ -739,14 +739,15 @@ void CMenus::RenderLoadingDirect(const char *pCaption, const char *pContent, std
 	Client()->UpdateAndSwap();
 }
 
-CUIRect CMenus::RenderLoadingPanel(const char *pCaption, const char *pContent, std::optional<float> Progress)
+bool CMenus::RenderLoadingPanel(const char *pCaption, const char *pContent, std::optional<float> Progress, bool ShowAbort)
 {
 	CUIRect Box;
-	Ui()->Screen()->Margin(160.0f, &Box);
+	Ui()->Screen()->Margin(ShowAbort ? 150.0f : 160.0f, &Box);
 
 	Graphics()->TextureClear();
 	Box.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 15.0f);
 	Box.Margin(20.0f, &Box);
+	const CUIRect Content = Box;
 
 	CUIRect Label;
 	Box.HSplitTop(24.0f, &Label, &Box);
@@ -759,7 +760,7 @@ CUIRect CMenus::RenderLoadingPanel(const char *pCaption, const char *pContent, s
 	if(Progress.has_value())
 	{
 		CUIRect ProgressBar;
-		Box.HSplitBottom(30.0f, &Box, nullptr);
+		Box.HSplitBottom(ShowAbort ? 54.0f : 30.0f, &Box, nullptr);
 		Box.HSplitBottom(25.0f, &Box, &ProgressBar);
 		ProgressBar.VMargin(20.0f, &ProgressBar);
 		Ui()->RenderProgressBar(ProgressBar, std::clamp(Progress.value(), 0.0f, 1.0f));
@@ -767,7 +768,7 @@ CUIRect CMenus::RenderLoadingPanel(const char *pCaption, const char *pContent, s
 
 	Graphics()->SetColor(1.0, 1.0, 1.0, 1.0);
 
-	return Box;
+	return ShowAbort && DoLoadingAbortButton(Content);
 }
 
 void CMenus::RenderLoading(const char *pCaption, const char *pContent, int IncreaseCounter)
@@ -2091,6 +2092,16 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 		Ui()->SetActiveItem(nullptr);
 }
 
+bool CMenus::DoLoadingAbortButton(const CUIRect &Box)
+{
+	CUIRect Button;
+	Box.HSplitBottom(24.0f, nullptr, &Button);
+	Button.VMargin(100.0f, &Button);
+
+	static CButtonContainer s_Button;
+	return DoButton_Menu(&s_Button, Localize("Abort"), 0, &Button);
+}
+
 void CMenus::RenderPopupConnecting(CUIRect Screen)
 {
 	const float FontSize = 20.0f;
@@ -2143,12 +2154,7 @@ void CMenus::RenderPopupConnecting(CUIRect Screen)
 		}
 	}
 
-	CUIRect Button;
-	Box.HSplitBottom(24.0f, &Box, &Button);
-	Button.VMargin(100.0f, &Button);
-
-	static CButtonContainer s_Button;
-	if(DoButton_Menu(&s_Button, Localize("Abort"), 0, &Button) || Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+	if(DoLoadingAbortButton(Box) || Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 	{
 		Client()->Disconnect();
 		Ui()->SetActiveItem(nullptr);
