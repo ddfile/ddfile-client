@@ -812,9 +812,8 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 				Box.VSplitRight(10.0f, &Box, nullptr);
 				Box.VSplitRight(33.0f, &Box, &Button);
 				static CButtonContainer s_ViewerButton;
-				const ColorRGBA LoadingColor(0.93f, 0.53f, 0.18f, 0.28f);
 				if(DoButton_MenuTab(&s_ViewerButton, FontIcon::PLAY, 0, &Button, IGraphics::CORNER_T,
-					   &m_aAnimatorsSmallPage[SMALL_TAB_VIEWER], Viewer.ShowOpeningIndicator() ? &LoadingColor : nullptr) &&
+					   &m_aAnimatorsSmallPage[SMALL_TAB_VIEWER], nullptr) &&
 					!Viewer.Opening())
 				{
 					if(const char *pError = Viewer.Open())
@@ -905,6 +904,12 @@ void CMenus::RenderLoadingDirect(const char *pCaption, const char *pContent, std
 
 	m_LoadingState.m_LastRender = Now;
 
+	RenderLoadingPanel(pCaption, pContent, Progress);
+	Client()->UpdateAndSwap();
+}
+
+CUIRect CMenus::RenderLoadingPanel(const char *pCaption, const char *pContent, std::optional<float> Progress)
+{
 	CUIRect Box;
 	Ui()->Screen()->Margin(160.0f, &Box);
 
@@ -931,7 +936,7 @@ void CMenus::RenderLoadingDirect(const char *pCaption, const char *pContent, std
 
 	Graphics()->SetColor(1.0, 1.0, 1.0, 1.0);
 
-	Client()->UpdateAndSwap();
+	return Box;
 }
 
 void CMenus::RenderLoading(const char *pCaption, const char *pContent, int IncreaseCounter)

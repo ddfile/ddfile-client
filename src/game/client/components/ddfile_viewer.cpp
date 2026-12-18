@@ -269,6 +269,48 @@ public:
 	}
 };
 
+class CDDFileViewer::CIndexDemoJob : public IJob
+{
+	IStorage &m_Storage;
+	char m_aPath[IO_MAX_PATH_LENGTH];
+	char m_aAbsolutePath[IO_MAX_PATH_LENGTH];
+	bool m_KeepFile = false;
+	std::shared_ptr<const CDemoPlayer::CFileIndex> m_pIndex;
+
+	void Run() override
+	{
+		const auto Start = std::chrono::steady_clock::now();
+		auto pPlayer = std::make_unique<CDemoPlayer>(nullptr, nullptr, false);
+		if(pPlayer->Load(&m_Storage, nullptr, m_aPath, IStorage::TYPE_SAVE, nullptr, this) == 0)
+		{
+			m_pIndex = std::make_shared<CDemoPlayer::CFileIndex>(pPlayer->TakeFileIndex());
+			pPlayer->Stop();
+			log_info("ddfile/viewer", "indexed replay in %.0f ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - Start).count());
+		}
+	}
+
+public:
+	CIndexDemoJob(IStorage &Storage, const char *pPath) :
+		m_Storage(Storage)
+	{
+		Abortable(true);
+		str_copy(m_aPath, pPath);
+		m_Storage.GetCompletePath(IStorage::TYPE_SAVE, pPath, m_aAbsolutePath, sizeof(m_aAbsolutePath));
+	}
+
+	~CIndexDemoJob() override
+	{
+		if(!m_KeepFile)
+			(void)fs_remove(m_aAbsolutePath);
+	}
+
+	std::shared_ptr<const CDemoPlayer::CFileIndex> TakeIndex()
+	{
+		m_KeepFile = m_pIndex != nullptr;
+		return std::move(m_pIndex);
+	}
+};
+
 void CDDFileViewer::CSeekRegion::Build(const CCollision &From, const CCollision &To, vec2 Position)
 {
 	m_aSteps.fill(-1);
@@ -430,14 +472,10 @@ const char *CDDFileViewer::Open()
 	const bool PreferDDFile = g_Config.m_ClDdfileViewerSource == 1 && (!m_LoginTicket.empty() || !m_DeviceProof.empty());
 	m_FallBackToDDNet = !m_DDNetHasNoReplay && PreferDDFile;
 	m_ArchiveOpen = true;
-	m_WaitingInMenu = true;
+	GameClient()->m_Menus.SetActive(false);
+	ReleaseGameInput();
 	SelectArchive(m_DDNetHasNoReplay || PreferDDFile ? 1 : 0);
 	return nullptr;
-}
-
-bool CDDFileViewer::ShowOpeningIndicator() const
-{
-	return Opening() && time_get() - m_OpeningSince >= time_freq() / 5;
 }
 
 const char *CDDFileViewer::ServerProject() const
@@ -611,7 +649,7 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, bool UseVideo, const std
 	// The demo decoder owns its snapshots. Preserve the regular demo editor's markers.
 	const int SliceBegin = g_Config.m_ClDemoSliceBegin;
 	const int SliceEnd = g_Config.m_ClDemoSliceEnd;
-	const int Result = pPlayer->Load(Storage(), Console(), pPath, IStorage::TYPE_SAVE);
+	const int Result = pPlayer->Load(Storage(), Console(), pPath, IStorage::TYPE_SAVE, UseVideo ? nullptr : m_pPreparedIndex.get());
 	g_Config.m_ClDemoSliceBegin = SliceBegin;
 	g_Config.m_ClDemoSliceEnd = SliceEnd;
 	if(Result != 0)
@@ -719,7 +757,6 @@ const char *CDDFileViewer::ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, 
 	}
 	ResetReplayEffects();
 	GameClient()->m_Sounds.SetViewerAudioActive(true);
-	m_WaitingInMenu = false;
 	GameClient()->m_Menus.SetActive(false);
 	ReleaseGameInput();
 	log_info("ddfile/viewer", "opened on server tick %d", Client()->GameTick(0));
@@ -835,6 +872,12 @@ void CDDFileViewer::CancelArchiveRequest()
 		m_pUnpackJob.reset();
 		m_aTemporaryDemo[0] = '\0';
 	}
+	if(m_pIndexJob)
+	{
+		m_pIndexJob->Abort();
+		m_pIndexJob.reset();
+		m_aTemporaryDemo[0] = '\0';
+	}
 	ClearPendingReplay();
 	RemoveTemporaryDemo();
 	m_OfficialDownload = false;
@@ -857,7 +900,6 @@ void CDDFileViewer::SelectArchive(int Source)
 	m_NextRunIndex = -1;
 	m_DDFileAvailable = false;
 	m_pArchiveError = nullptr;
-	m_OpeningSince = time_get();
 	if(Source == 1)
 		m_ArchivePickerOpen = true;
 	FetchArchive();
@@ -865,7 +907,7 @@ void CDDFileViewer::SelectArchive(int Source)
 
 bool CDDFileViewer::ArchiveLoading() const
 {
-	return m_pArchiveRequest || m_pUnpackJob || m_pPendingPlayer || m_NextSource >= 0 || m_NextRunIndex >= 0;
+	return m_pArchiveRequest || m_pUnpackJob || m_pIndexJob || m_pPendingPlayer || m_NextSource >= 0 || m_NextRunIndex >= 0;
 }
 
 bool CDDFileViewer::TryPublicFallback()
@@ -881,7 +923,6 @@ void CDDFileViewer::ShowArchiveError(const char *pError)
 {
 	m_pArchiveError = pError;
 	m_ArchivePickerOpen = true;
-	m_WaitingInMenu = false;
 	GameClient()->m_Menus.SetActive(false);
 	ReleaseGameInput();
 }
@@ -956,7 +997,6 @@ bool CDDFileViewer::StartDeviceRenewal(int RunIndex)
 	m_LoginTicket.clear();
 	m_pArchiveError = nullptr;
 	m_ArchivePickerOpen = true;
-	m_OpeningSince = time_get();
 	char aBody[128];
 	str_format(aBody, sizeof(aBody), "{\"device\":\"%s\",\"project\":\"%s\"}", m_DeviceProof.c_str(), m_pArchiveProject);
 	m_pArchiveRequest = HttpPostJson(VIEWER_CONNECT_API, aBody);
@@ -1171,6 +1211,7 @@ void CDDFileViewer::UseCachedDemo(const CCachedDemo &Demo)
 	str_copy(m_aTemporaryDemo, Demo.m_Path.c_str());
 	m_UsingCachedDemo = true;
 	m_DownloadEtag = Demo.m_Etag;
+	m_pPreparedIndex = Demo.m_pIndex;
 	log_info("ddfile/viewer", "reusing archive demo from session cache");
 	FinishDownload(200, true);
 }
@@ -1181,7 +1222,6 @@ void CDDFileViewer::StartDownload(int RunIndex, bool UseCache)
 	RemoveTemporaryDemo();
 	m_Archive.m_Index = RunIndex;
 	m_pArchiveError = nullptr;
-	m_OpeningSince = time_get();
 	Storage()->CreateFolder(VIEWER_CACHE, IStorage::TYPE_SAVE);
 	str_format(m_aTemporaryDemo, sizeof(m_aTemporaryDemo), "%s/preview-%d-%lld.demo", VIEWER_CACHE, process_id(), (long long)time_get());
 	const CArchiveRun &Run = m_Archive.m_Runs[RunIndex];
@@ -1240,6 +1280,7 @@ void CDDFileViewer::RemoveTemporaryDemo()
 	m_UsingCachedDemo = false;
 	m_RevalidatingDemo = false;
 	m_DownloadEtag.clear();
+	m_pPreparedIndex.reset();
 }
 
 bool CDDFileViewer::ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void *pUser)
@@ -1434,6 +1475,12 @@ void CDDFileViewer::FinishDownload(int Status, bool Ready, bool TooLarge)
 	const char *pError = m_Archive.m_Source == 0 ? Localize("The DDNet archive is temporarily unavailable.") : Localize("The DDFile archive is temporarily unavailable.");
 	if(Ready)
 	{
+		if(!m_pPreparedIndex)
+		{
+			m_pIndexJob = std::make_shared<CIndexDemoJob>(*Storage(), m_aTemporaryDemo);
+			Kernel()->RequestInterface<IEngine>()->AddJob(m_pIndexJob);
+			return;
+		}
 		bool WrongMap = false;
 		pError = PlayLocal(m_aTemporaryDemo, false, m_ViewerPosition, &WrongMap);
 		if(!pError)
@@ -1509,7 +1556,7 @@ void CDDFileViewer::CompleteArchivePlayback()
 			Storage()->RemoveFile(It->m_Path.c_str(), IStorage::TYPE_SAVE);
 		m_vCachedDemos.erase(It);
 	}
-	m_vCachedDemos.push_back({m_DownloadUrl, m_aTemporaryDemo, m_DownloadEtag});
+	m_vCachedDemos.push_back({m_DownloadUrl, m_aTemporaryDemo, m_DownloadEtag, std::move(m_pPreparedIndex)});
 	if(m_vCachedDemos.size() > MAX_CACHED_DEMOS)
 	{
 		Storage()->RemoveFile(m_vCachedDemos.front().m_Path.c_str(), IStorage::TYPE_SAVE);
@@ -1582,7 +1629,6 @@ void CDDFileViewer::Close()
 	m_aReplayViewed.fill(false);
 	m_ReplaySelectorBind = EMPTY_BIND_SLOT;
 	m_ReplayScoreboardBind = EMPTY_BIND_SLOT;
-	m_WaitingInMenu = false;
 	m_FallBackToDDNet = false;
 	m_SaveArchiveSource = false;
 	m_OfficialDownload = false;
@@ -1619,11 +1665,6 @@ void CDDFileViewer::OnUpdate()
 		Close();
 		return;
 	}
-	if(m_WaitingInMenu && !GameClient()->m_Menus.IsActive())
-	{
-		Close();
-		return;
-	}
 	if(m_NextSource >= 0)
 	{
 		SelectArchive(std::exchange(m_NextSource, -1));
@@ -1632,12 +1673,6 @@ void CDDFileViewer::OnUpdate()
 	if(m_pArchiveRequest)
 	{
 		UpdateArchive();
-		if(Active() && !m_pPlayer && GameClient()->m_Menus.IsActive())
-		{
-			m_WaitingInMenu = false;
-			GameClient()->m_Menus.SetActive(false);
-			ReleaseGameInput();
-		}
 		return;
 	}
 	if(m_pUnpackJob)
@@ -1648,6 +1683,22 @@ void CDDFileViewer::OnUpdate()
 			const bool TooLarge = m_pUnpackJob->TooLarge();
 			m_pUnpackJob.reset();
 			FinishDownload(200, Ready, TooLarge);
+		}
+		return;
+	}
+	if(m_pIndexJob)
+	{
+		if(m_pIndexJob->State() == IJob::STATE_DONE)
+		{
+			m_pPreparedIndex = m_pIndexJob->TakeIndex();
+			m_pIndexJob.reset();
+			if(m_pPreparedIndex)
+				FinishDownload(200, true);
+			else if(!TryPublicFallback())
+			{
+				RemoveTemporaryDemo();
+				ShowArchiveError(Localize("Could not open the demo."));
+			}
 		}
 		return;
 	}
@@ -1798,10 +1849,26 @@ bool CDDFileViewer::HandleReplayPlayerKeys(const IInput::CEvent &Event)
 	return true;
 }
 
+void CDDFileViewer::CancelOpening()
+{
+	if(m_ArchiveBehindPicker)
+		ReturnFromArchive();
+	else
+		Close();
+}
+
 bool CDDFileViewer::OnInput(const IInput::CEvent &Event)
 {
 	if(!Active())
 		return false;
+	if(Opening())
+	{
+		if((Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
+			CancelOpening();
+		else
+			Ui()->OnInput(Event);
+		return true;
+	}
 #if defined(CONF_VIDEORECORDER)
 	if(m_VideoReturn && (Event.m_Flags & IInput::FLAG_PRESS))
 	{
@@ -2856,6 +2923,36 @@ void CDDFileViewer::RenderPlaybackUi(float PlayerStateBottom)
 	CUIRect Screen = *Ui()->Screen();
 	auto &Menus = GameClient()->m_Menus;
 	bool Return = false;
+	if(Opening())
+	{
+		const char *pStatus = Localize("Checking demo availability");
+		std::optional<float> Progress;
+		if(m_pArchiveRequest && m_Archive.m_Index >= 0 && !m_RenewingDevice && !m_RevalidatingDemo)
+		{
+			pStatus = Localize("Downloading demo");
+			const double Size = m_pArchiveRequest->Size();
+			if(Size > 0.0)
+				Progress = m_pArchiveRequest->Current() / Size;
+		}
+		else if(m_pUnpackJob)
+			pStatus = Localize("Unpacking demo");
+		else if(m_pIndexJob)
+			pStatus = Localize("Loading demo file from storage");
+		else if(m_pPendingPlayer)
+			pStatus = Localize("Finding your position");
+
+		CUIRect Actions = Menus.RenderLoadingPanel(Localize("Preparing demo playback"), pStatus, Progress);
+		Actions.HSplitTop(8.0f, nullptr, &Actions);
+		Actions.HSplitTop(26.0f, &Actions, nullptr);
+		Actions.VMargin(std::max(0.0f, (Actions.w - 120.0f) / 2.0f), &Actions);
+		static CButtonContainer s_Cancel;
+		if(Menus.DoButton_Menu(&s_Cancel, Localize("Cancel"), 0, &Actions))
+			CancelOpening();
+		RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
+		Ui()->FinishCheck();
+		Ui()->ClearHotkeys();
+		return;
+	}
 	if(PlaybackVisible() && m_ReplayScoreboardBind != EMPTY_BIND_SLOT && !m_ArchivePickerOpen)
 		RenderReplayScoreboard();
 	if(PlaybackVisible() || ShowWaitingControls())
