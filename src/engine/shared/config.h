@@ -278,6 +278,7 @@ public:
 	CConfigManager();
 
 	void Init() override;
+	void RegisterReplayConfigCommands(IConsole &Console) override;
 	void Reset(const char *pScriptName) override;
 	void ResetGameSettings() override;
 	void SetReadOnly(const char *pScriptName, bool ReadOnly) override;

@@ -497,6 +497,7 @@ public:
 	}
 #if defined(CONF_VIDEORECORDER)
 	bool RenderViewerVideoPopup(CUIRect Screen);
+	void ShowDemoRenderComplete(const char *pPath);
 #endif
 private:
 	bool m_DemoBrowserListInitialized = false;

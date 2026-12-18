@@ -263,6 +263,8 @@ private:
 	class IConfigManager *m_pConfigManager;
 	class CConfig *m_pConfig;
 	class IConsole *m_pConsole;
+	std::unique_ptr<IConsole> m_pReplayConsole;
+	CGameClient *m_pLiveGameClient = nullptr;
 	class IStorage *m_pStorage;
 	class IDemoPlayer *m_pDemoPlayer;
 	class IFavorites *m_pFavorites;
@@ -283,6 +285,11 @@ private:
 
 	void ProcessEvents();
 	void UpdatePositions();
+	void InitInterfaces();
+	void InitComponents();
+	void ClearGameScreen();
+	void ResetGameState();
+	void InitMapLayers();
 
 	int m_EditorMovementDelay = 5;
 	void UpdateEditorIngameMoved();
@@ -648,6 +655,19 @@ public:
 	// hooks
 	void OnConnected() override;
 	void OnRender() override;
+	std::unique_ptr<IGameClient> CreateReplayScene() override;
+	void SetReplayMap(std::unique_ptr<IMap> pMap) override;
+	void ResetReplayScene(bool FromViewer, bool KeepCamera) override;
+	void UpdateReplayViewer() override;
+	CDDFileViewer *ReplayViewer() const;
+	int ReplayMentions() const { return (m_pLiveGameClient ? m_pLiveGameClient : this)->m_Chat.ReplayMentions(); }
+	void EndReplayScene() override;
+#if defined(CONF_VIDEORECORDER)
+	void OnReplayVideoComplete(const char *pPath) override;
+#endif
+	CGameConsole &GameConsole() { return m_pLiveGameClient ? m_pLiveGameClient->m_GameConsole : m_GameConsole; }
+	bool RenderReplayLoadingBackground();
+	void ClearLiveInputForReplay() override;
 	void OnUpdate() override;
 	void OnDummyDisconnect() override;
 	virtual void OnRelease();

@@ -93,6 +93,10 @@ class COfficialReplayCatalog::CParseJob : public IJob
 			Run.m_Timestamp = Timestamp.u.integer;
 			Run.m_Camera = Camera.type == json_integer && Camera.u.integer >= 0 && Camera.u.integer < MAX_CLIENTS ? Camera.u.integer : -1;
 			Run.m_Team = Kind == "team";
+			const auto &Finishers = (*pRow)["finishers"];
+			Run.m_SingleFinisher = !Run.m_Team && Run.m_Camera >= 0 &&
+					       Finishers.type == json_array && Finishers.u.array.length == 1 &&
+					       Finishers[0].type == json_integer && Finishers[0].u.integer == Run.m_Camera;
 			for(unsigned i = 0; i < Players.u.array.length; ++i)
 			{
 				const auto Player = Text(Players[i]);
@@ -255,7 +259,7 @@ std::optional<std::vector<COfficialReplayCatalog::CRecording>> COfficialReplayCa
 			char aName[512];
 			str_format(aName, sizeof(aName), "%s [%.2f, %s] - %s.demo", pMap, pRun->m_Time, aTimestamp, Players.c_str());
 			str_sanitize_cc(aName);
-			vRecordings.push_back({pRun->m_Blob, pRun->m_Revision, aName, pRun->m_Camera});
+			vRecordings.push_back({pRun->m_Blob, pRun->m_Revision, aName, pRun->m_Camera, pRun->m_SingleFinisher});
 			Existing = std::prev(vRecordings.end());
 		}
 		int &Place = pRun->m_Team ? Existing->m_TeamRank : Existing->m_Rank;

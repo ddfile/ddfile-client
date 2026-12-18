@@ -10,12 +10,14 @@
 
 #include <engine/client/enums.h>
 #include <engine/friends.h>
+#include <engine/shared/demo.h>
 #include <engine/shared/translation_context.h>
 
 #include <generated/protocol.h>
 #include <generated/protocol7.h>
 
 #include <functional>
+#include <memory>
 #include <optional>
 
 #define CONNECTLINK_DOUBLE_SLASH "ddnet://"
@@ -23,6 +25,7 @@
 
 class CSnapshot;
 class CSnapshotBuffer;
+class IGameClient;
 class IMap;
 struct SWarning;
 
@@ -86,6 +89,7 @@ public:
 protected:
 	// quick access to state of the client
 	EClientState m_State = IClient::STATE_OFFLINE;
+	bool m_RenderingReplayScene = false;
 	ELoadingStateDetail m_LoadingStateDetail = LOADING_STATE_DETAIL_INITIAL;
 	int64_t m_StateStartTime;
 
@@ -95,6 +99,15 @@ protected:
 	float m_aGameIntraTick[NUM_DUMMIES] = {0.0f, 0.0f};
 	float m_aGameTickTime[NUM_DUMMIES] = {0.0f, 0.0f};
 	float m_aGameIntraTickSincePrev[NUM_DUMMIES] = {0.0f, 0.0f};
+	struct
+	{
+		int m_PreviousTick = 0;
+		int m_CurrentTick = 0;
+		float m_IntraTick = 0.0f;
+		float m_TickTime = 0.0f;
+		float m_IntraTickSincePrev = 0.0f;
+	} m_DemoTime;
+	bool UsesDemoState(int Conn) const { return Conn == CONN_MAIN && State() == STATE_DEMOPLAYBACK; }
 
 	int m_aPredTick[NUM_DUMMIES] = {0, 0};
 	float m_aPredIntraTick[NUM_DUMMIES] = {0.0f, 0.0f};
@@ -140,7 +153,7 @@ public:
 	};
 
 	//
-	EClientState State() const { return m_State; }
+	EClientState State() const { return m_RenderingReplayScene ? STATE_DEMOPLAYBACK : m_State; }
 	ELoadingStateDetail LoadingStateDetail() const { return m_LoadingStateDetail; }
 	int64_t StateStartTime() const { return m_StateStartTime; }
 	void SetLoadingStateDetail(ELoadingStateDetail LoadingStateDetail) { m_LoadingStateDetail = LoadingStateDetail; }
@@ -156,11 +169,11 @@ public:
 	 * Tick of the second to most recently received snapshot (usually 2
 	 * less than `GameTick`).
 	 */
-	int PrevGameTick(int Conn) const { return m_aPrevGameTick[Conn]; }
+	int PrevGameTick(int Conn) const { return UsesDemoState(Conn) ? m_DemoTime.m_PreviousTick : m_aPrevGameTick[Conn]; }
 	/**
 	 * Tick of most recently received snapshot.
 	 */
-	int GameTick(int Conn) const { return m_aCurGameTick[Conn]; }
+	int GameTick(int Conn) const { return UsesDemoState(Conn) ? m_DemoTime.m_CurrentTick : m_aCurGameTick[Conn]; }
 	/**
 	 * The tick we should predict to. Comes from a magic black box called
 	 * "smooth time".
@@ -170,7 +183,7 @@ public:
 	 * Linear interpolation parameter between `PrevGameTick` (0) and
 	 * `GameTick` (1). Can be outside the interval [0, 1].
 	 */
-	float IntraGameTick(int Conn) const { return m_aGameIntraTick[Conn]; }
+	float IntraGameTick(int Conn) const { return UsesDemoState(Conn) ? m_DemoTime.m_IntraTick : m_aGameIntraTick[Conn]; }
 	/**
 	 * Linear interpolation parameter between `PredGameTick - 1` (0) and
 	 * `PredGameTick` (1). Can be outside the interval [0, 1].
@@ -179,11 +192,11 @@ public:
 	/**
 	 * (Fractional) ticks since `PrevGameTick`.
 	 */
-	float IntraGameTickSincePrev(int Conn) const { return m_aGameIntraTickSincePrev[Conn]; }
+	float IntraGameTickSincePrev(int Conn) const { return UsesDemoState(Conn) ? m_DemoTime.m_IntraTickSincePrev : m_aGameIntraTickSincePrev[Conn]; }
 	/**
 	 * Time in seconds since the second to most recently received snapshot.
 	 */
-	float GameTickTime(int Conn) const { return m_aGameTickTime[Conn]; }
+	float GameTickTime(int Conn) const { return UsesDemoState(Conn) ? m_DemoTime.m_TickTime : m_aGameTickTime[Conn]; }
 	/**
 	 * 50
 	 */
@@ -227,9 +240,16 @@ public:
 	virtual void Restart() = 0;
 	virtual void Quit() = 0;
 	virtual const char *DemoPlayer_Play(const char *pFilename, int StorageType) = 0;
+	virtual bool DemoPlayer_CanPlayInGame() const = 0;
+	virtual IGameClient *DemoPlayer_FindInGameScene(const CMapInfo &Info) const = 0;
+	virtual const char *DemoPlayer_PlayInGame(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex = nullptr, std::optional<int> StartTick = std::nullopt, bool FromViewer = false) = 0;
+	virtual bool DemoPlayer_RequestInGameClose() = 0;
+	virtual bool DemoPlayer_IsInGame() const = 0;
+	virtual bool DemoPlayer_IsRenderingInGame() const = 0;
 #if defined(CONF_VIDEORECORDER)
 	virtual const char *DemoPlayer_Render(const char *pFilename, int StorageType, const char *pVideoName, int SpeedIndex, bool StartPaused = false) = 0;
 	virtual bool StartDemoVideo(const char *pFilename) = 0;
+	virtual const char *DemoPlayer_RenderInGame(const char *pCutPath, const char *pVideoPath, int SpeedIndex, bool StartPaused) = 0;
 #endif
 	virtual void DemoRecorder_Start(const char *pFilename, bool WithTimestamp, int Recorder) = 0;
 	virtual void DemoRecorder_HandleAutoStart() = 0;
@@ -340,7 +360,7 @@ public:
 
 	virtual void DemoSliceBegin() = 0;
 	virtual void DemoSliceEnd() = 0;
-	virtual void DemoSlice(const char *pDstPath, CLIENTFUNC_FILTER pfnFilter, void *pUser) = 0;
+	virtual bool DemoSlice(const char *pDstPath, int StartTick, int EndTick, CLIENTFUNC_FILTER pfnFilter, void *pUser) = 0;
 
 	enum class EInfoState
 	{
@@ -410,6 +430,15 @@ public:
 	virtual bool CheckNewInput() = 0;
 	virtual void SetConnectInfo(const NETADDR *pAddress) = 0;
 
+	virtual std::unique_ptr<IGameClient> CreateReplayScene() = 0;
+	virtual void SetReplayMap(std::unique_ptr<IMap> pMap) = 0;
+	virtual void ResetReplayScene(bool FromViewer, bool KeepCamera) = 0;
+	virtual void UpdateReplayViewer() = 0;
+	virtual void EndReplayScene() = 0;
+#if defined(CONF_VIDEORECORDER)
+	virtual void OnReplayVideoComplete(const char *pPath) = 0;
+#endif
+	virtual void ClearLiveInputForReplay() = 0;
 	virtual void OnConsoleInit() = 0;
 
 	virtual void OnRconType(bool UsernameReq) = 0;

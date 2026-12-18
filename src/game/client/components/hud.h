@@ -82,6 +82,7 @@ public:
 	};
 
 	void RenderSpectatorCursor(const CCursorInfo &Cursor, vec2 Center, float Zoom);
+	void RenderReplayMentions(float PlayerStateBottom);
 	float RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive,
 		const CReplayHud &ReplayHud, const CGameInfo &Mode, const CCollision &MapCollision);
 
@@ -108,10 +109,10 @@ private:
 	void RenderTeambalanceWarning();
 
 	void PrepareAmmoHealthAndArmorQuads();
-	void RenderAmmoHealthAndArmor(const CNetObj_Character *pCharacter);
+	float RenderAmmoHealthAndArmor(const CNetObj_Character *pCharacter);
 
 	void PreparePlayerStateQuads();
-	void RenderPlayerState(int ClientId);
+	float RenderPlayerState(int ClientId);
 	float RenderPlayerState(const CNetObj_Character &Player, const CNetObj_DDNetCharacter &Extended, const CCharacterCore &Character,
 		const CGameInfo &Mode, const CCollision &MapCollision, int Tick, int TickSpeed);
 
