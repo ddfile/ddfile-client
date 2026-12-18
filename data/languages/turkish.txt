@@ -2721,40 +2721,5 @@ Join
 not bound
 == 
 
-# DDFile Viewer
-
-Sign in
-== Oturum aç
-
-Return
-== Geri dön
-
-Sign in to DDFile to watch player demos.
-== Oyuncuların demolarını izlemek için DDFile'da oturum aç.
-
-Confirm code %s in your browser
-== %s kodunu tarayıcında doğrula
-
-Could not start video rendering.
-== Video oluşturma başlatılamadı.
-
-No recorded camera data
-== Kaydedilmiş kamera verisi yok
-
-[DDFile]
-Viewer
-== Oynatıcı
-
-These demos require %s access on DDFile.
-== Bu demoları izlemek için DDFile'da %s erişimi gerekiyor.
-
-# DDFile Client
-
-Based on DDNet
-== Taban: DDNet
-
-(On Latest)
-== (En güncel sürüm)
-
-(Fetching Update Info)
-== (Güncellemeler denetleniyor)
+Show cursor
+== 

@@ -3,7 +3,6 @@
 
 #include "client.h"
 
-#include "ddfile_update.h"
 #include "demoedit.h"
 #include "friends.h"
 #include "serverbrowser.h"
@@ -3324,9 +3323,6 @@ void CClient::Run()
 		AddWarning(Warning);
 	}
 
-#if defined(CONF_FAMILY_WINDOWS)
-	bool UpdateLaunchConfirmed = false;
-#endif
 	bool LastD = false;
 	bool LastE = false;
 	bool LastG = false;
@@ -3491,13 +3487,6 @@ void CClient::Run()
 
 				Render();
 				m_pGraphics->Swap();
-#if defined(CONF_FAMILY_WINDOWS)
-				if(!UpdateLaunchConfirmed)
-				{
-					CDDFileUpdate::ConfirmRunning();
-					UpdateLaunchConfirmed = true;
-				}
-#endif
 			}
 
 			// Wake up for the next update or frame, whichever comes first. While playing, also wake up for
@@ -4868,10 +4857,6 @@ int main(int argc, const char **argv)
 	CWindowsComLifecycle WindowsComLifecycle(true);
 #endif
 	CCmdlineFix CmdlineFix(&argc, &argv);
-#if defined(CONF_FAMILY_WINDOWS)
-	if(CDDFileUpdate::LaunchInstalled(argc - 1, argv + 1))
-		return 0;
-#endif
 
 	std::vector<std::shared_ptr<ILogger>> vpLoggers;
 	std::shared_ptr<ILogger> pStdoutLogger = nullptr;
@@ -5335,9 +5320,6 @@ int main(int argc, const char **argv)
 	{
 #if defined(CONF_PLATFORM_ANDROID)
 		RestartAndroidApp();
-#elif defined(CONF_FAMILY_WINDOWS)
-		if(!CDDFileUpdate::LaunchPending())
-			process_execute(aRestartBinaryPath, EShellExecuteWindowState::FOREGROUND);
 #else
 		process_execute(aRestartBinaryPath, EShellExecuteWindowState::FOREGROUND);
 #endif

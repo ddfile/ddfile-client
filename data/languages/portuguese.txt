@@ -2721,40 +2721,5 @@ Join
 not bound
 == 
 
-# DDFile Viewer
-
-Sign in
-== Iniciar sessão
-
-Return
-== Voltar
-
-Sign in to DDFile to watch player demos.
-== Inicie sessão no DDFile para ver as demos dos jogadores.
-
-Confirm code %s in your browser
-== Confirme o código %s no navegador
-
-Could not start video rendering.
-== Não foi possível iniciar a renderização do vídeo.
-
-No recorded camera data
-== Sem dados de câmara gravados
-
-[DDFile]
-Viewer
-== Reprodução
-
-These demos require %s access on DDFile.
-== Estas demos exigem acesso ao projeto %s no DDFile.
-
-# DDFile Client
-
-Based on DDNet
-== Baseado no DDNet
-
-(On Latest)
-== (Versão mais recente)
-
-(Fetching Update Info)
-== (A procurar atualizações)
+Show cursor
+== 

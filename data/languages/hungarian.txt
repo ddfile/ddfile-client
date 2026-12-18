@@ -2721,40 +2721,5 @@ Active: Hook
 Moved ingame
 == 
 
-# DDFile Viewer
-
-Sign in
-== Bejelentkezés
-
-Return
-== Vissza
-
-Sign in to DDFile to watch player demos.
-== Jelentkezz be a DDFile-ba a játékosok demóinak megtekintéséhez.
-
-Confirm code %s in your browser
-== Erősítsd meg a(z) %s kódot a böngésződben
-
-Could not start video rendering.
-== Nem sikerült elindítani a videó renderelését.
-
-No recorded camera data
-== Nincsenek rögzített kameraadatok
-
-[DDFile]
-Viewer
-== Lejátszó
-
-These demos require %s access on DDFile.
-== Ezekhez a demókhoz %s-hozzáférés szükséges a DDFile-on.
-
-# DDFile Client
-
-Based on DDNet
-== Alapja: DDNet
-
-(On Latest)
-== (Legfrissebb verzió)
-
-(Fetching Update Info)
-== (Frissítések keresése)
+https://wiki.ddnet.org/wiki/Mapping
+== 
