@@ -331,6 +331,7 @@ std::unique_ptr<IGameClient> CGameClient::CreateReplayScene()
 	pReplay->m_Binds.SetBindingSource(m_Binds);
 	pReplay->m_Camera.OnConsoleInit();
 	m_GameConsole.RegisterCommands(*pReplay->Console());
+	ConfigManager()->RegisterReplayConfigCommands(*pReplay->Console());
 	pReplay->m_GameWorld.Init(pReplay->Collision(), pReplay->m_aTuningList, &pReplay->m_MapBugs);
 	return pReplay;
 }
