@@ -180,7 +180,7 @@ size_t CHttpRequestCurl::OnHeader(char *pHeader, size_t HeaderSize)
 {
 	// `pHeader` is NOT null-terminated.
 	// `pHeader` has a trailing newline.
-	if(HeaderSize >= 5 && mem_comp(pHeader, "HTTP/", 5) == 0)
+	if(std::string_view(pHeader, HeaderSize).starts_with("HTTP/"))
 		m_aResultEtag[0] = '\0';
 
 	if(HeaderSize <= 1)
