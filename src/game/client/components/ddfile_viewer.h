@@ -186,7 +186,19 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	const char *m_pArchiveProject = nullptr;
 	char m_aArchiveError[192] = "";
 	char m_aTemporaryDemo[IO_MAX_PATH_LENGTH] = "";
-	char m_aPlayingDemo[IO_MAX_PATH_LENGTH] = "";
+	struct CCachedDemo
+	{
+		std::string m_Url;
+		std::string m_Path;
+		std::string m_Etag;
+	};
+	// Two completed recordings (at most 128 MiB each), plus the in-flight download.
+	static constexpr size_t MAX_CACHED_DEMOS = 2;
+	std::vector<CCachedDemo> m_vCachedDemos;
+	std::string m_DownloadUrl;
+	std::string m_DownloadEtag;
+	bool m_UsingCachedDemo = false;
+	bool m_RevalidatingDemo = false;
 	char m_aCompressedDemo[IO_MAX_PATH_LENGTH] = "";
 	std::optional<CReplayAnchor> m_ViewerPosition;
 	std::optional<CReplayAnchor> m_SeekAnchor;
@@ -265,7 +277,10 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int OtherBoardRun() const;
 	int ReadDDFileRuns(const IHttpRequest &Request);
 	std::optional<int> ReadOfficialRuns(const IHttpRequest &Request);
-	void StartDownload(int RunIndex);
+	void StartDownload(int RunIndex, bool UseCache = true);
+	const CCachedDemo *FindCachedDemo() const;
+	void ClearDemoCache();
+	void UseCachedDemo(const CCachedDemo &Demo);
 	void UpdateArchive();
 	void FinishDownload(int Status, bool Ready, bool TooLarge = false);
 	void ResetPlayback();
@@ -304,9 +319,9 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	CGameInfo ReplayGameInfo() const;
 	void RenderDemoScene(const CGameInfo &Mode);
 	void RenderReplayHookCollisions(const CScreenRect &Screen, const CCollision &MapCollision, int Id, float Zoom);
-	void RenderReplayHud(const CGameInfo &Mode);
+	float RenderReplayHud(const CGameInfo &Mode);
 	void RenderReplayCursor();
-	void RenderPlaybackUi();
+	void RenderPlaybackUi(float PlayerStateBottom);
 	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override;
 	void OnDemoPlayerRepeatedSnapshot(void *pData, int Size, int Tick) override;
 	void OnDemoPlayerMessage(void *pData, int Size) override;
@@ -366,6 +381,7 @@ public:
 	void OnReset() override
 	{
 		Close();
+		ClearDemoCache();
 		ResetMenuCheck();
 	}
 	void OnMapLoad() override { OnReset(); }

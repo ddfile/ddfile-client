@@ -55,7 +55,8 @@ namespace
 {
 constexpr const char *PLAYER_DEMOS_API = "https://ddfile.tw/api/viewer-player-demos";
 constexpr const char *VIEWER_CONNECT_API = "https://ddfile.tw/api/viewer-connect";
-constexpr const char *VIEWER_CACHE = "ddfile-viewer";
+constexpr const char *VIEWER_DATA = "ddfile-viewer";
+constexpr const char *VIEWER_CACHE = "demos/auto/viewer";
 #if defined(CONF_FAMILY_WINDOWS)
 constexpr const char *VIEWER_DEVICE = "ddfile-viewer/access";
 #endif
@@ -370,18 +371,22 @@ void CDDFileViewer::OnInit()
 {
 	for(int Type = 0; Type < NUM_NETOBJTYPES; ++Type)
 		m_Delta.SetStaticsize(Type, m_NetObjects.GetObjSize(Type));
-	Storage()->ListDirectoryInfo(IStorage::TYPE_SAVE, VIEWER_CACHE, [](const CFsFileInfo *pInfo, int IsDir, int Type, void *pUser) {
+	for(const char *pFolder : {VIEWER_CACHE, VIEWER_DATA})
+	{
+		std::pair<IStorage *, const char *> Directory{Storage(), pFolder};
+		Storage()->ListDirectoryInfo(IStorage::TYPE_SAVE, pFolder, [](const CFsFileInfo *pInfo, int IsDir, int Type, void *pUser) {
 		if(!IsDir && pInfo->m_TimeModified > 0 && pInfo->m_TimeModified < std::time(nullptr) - 24 * 60 * 60 &&
 			str_startswith(pInfo->m_pName, "preview-") &&
 			(str_endswith(pInfo->m_pName, ".demo") || str_endswith(pInfo->m_pName, ".demo.gz") || str_endswith(pInfo->m_pName, ".tmp") ||
 				(str_startswith(pInfo->m_pName, "preview-map-") && str_endswith(pInfo->m_pName, ".map"))))
 		{
 			char aPath[IO_MAX_PATH_LENGTH];
-			str_format(aPath, sizeof(aPath), "%s/%s", VIEWER_CACHE, pInfo->m_pName);
-			static_cast<IStorage *>(pUser)->RemoveFile(aPath, Type);
+			const auto &[pStorage, pFolder] = *static_cast<std::pair<IStorage *, const char *> *>(pUser);
+			str_format(aPath, sizeof(aPath), "%s/%s", pFolder, pInfo->m_pName);
+			pStorage->RemoveFile(aPath, Type);
 		}
-		return 0;
-	}, Storage());
+		return 0; }, &Directory);
+	}
 }
 
 const char *CDDFileViewer::Open()
@@ -399,7 +404,8 @@ const char *CDDFileViewer::Open()
 	{
 		const int Target = Snap.m_SpecInfo.m_SpectatorId;
 		pPosition = Target >= 0 && Target < MAX_CLIENTS && Snap.m_aCharacters[Target].m_Active ?
-			&Snap.m_aCharacters[Target].m_Cur : nullptr;
+				    &Snap.m_aCharacters[Target].m_Cur :
+				    nullptr;
 	}
 	m_ViewerPosition.reset();
 	if(pPosition)
@@ -921,7 +927,7 @@ void CDDFileViewer::SaveDeviceProof(std::string_view Proof)
 	DATA_BLOB Input{static_cast<DWORD>(Proof.size()), reinterpret_cast<BYTE *>(const_cast<char *>(Proof.data()))}, Output{};
 	if(!CryptProtectData(&Input, L"DDFile Viewer", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &Output))
 		return;
-	Storage()->CreateFolder(VIEWER_CACHE, IStorage::TYPE_SAVE);
+	Storage()->CreateFolder(VIEWER_DATA, IStorage::TYPE_SAVE);
 	char aTemporary[IO_MAX_PATH_LENGTH];
 	IStorage::FormatTmpPath(aTemporary, sizeof(aTemporary), VIEWER_DEVICE);
 	if(IOHANDLE File = Storage()->OpenFile(aTemporary, IOFLAG_WRITE, IStorage::TYPE_SAVE))
@@ -1146,7 +1152,30 @@ std::optional<int> CDDFileViewer::ReadOfficialRuns(const IHttpRequest &Request)
 	return Count;
 }
 
-void CDDFileViewer::StartDownload(int RunIndex)
+const CDDFileViewer::CCachedDemo *CDDFileViewer::FindCachedDemo() const
+{
+	const auto It = std::ranges::find(m_vCachedDemos, m_DownloadUrl, &CCachedDemo::m_Url);
+	return It != m_vCachedDemos.end() && Storage()->FileExists(It->m_Path.c_str(), IStorage::TYPE_SAVE) ? &*It : nullptr;
+}
+
+void CDDFileViewer::ClearDemoCache()
+{
+	for(const auto &Demo : m_vCachedDemos)
+		Storage()->RemoveFile(Demo.m_Path.c_str(), IStorage::TYPE_SAVE);
+	m_vCachedDemos.clear();
+}
+
+void CDDFileViewer::UseCachedDemo(const CCachedDemo &Demo)
+{
+	RemoveTemporaryDemo();
+	str_copy(m_aTemporaryDemo, Demo.m_Path.c_str());
+	m_UsingCachedDemo = true;
+	m_DownloadEtag = Demo.m_Etag;
+	log_info("ddfile/viewer", "reusing archive demo from session cache");
+	FinishDownload(200, true);
+}
+
+void CDDFileViewer::StartDownload(int RunIndex, bool UseCache)
 {
 	KeepReplayBehindPicker();
 	RemoveTemporaryDemo();
@@ -1172,7 +1201,20 @@ void CDDFileViewer::StartDownload(int RunIndex)
 		EscapeUrl(aMap, GameClient()->Map()->BaseName());
 		str_format(aUrl, sizeof(aUrl), "%s?map=%s&project=%s&run=%s", PLAYER_DEMOS_API, aMap, m_pArchiveProject, Run.m_aId);
 	}
+	m_DownloadUrl = aUrl;
+	const CCachedDemo *pCached = UseCache ? FindCachedDemo() : nullptr;
+	if(pCached && m_OfficialDownload)
+	{
+		UseCachedDemo(*pCached);
+		return;
+	}
 	m_pArchiveRequest = HttpGetFile(aUrl, Storage(), m_OfficialDownload ? m_aCompressedDemo : m_aTemporaryDemo, IStorage::TYPE_SAVE);
+	if(pCached && !pCached->m_Etag.empty())
+	{
+		// The archive must confirm access to the same version before we reuse it.
+		m_pArchiveRequest->HeaderString("If-None-Match", pCached->m_Etag.c_str());
+		m_RevalidatingDemo = true;
+	}
 	AddArchiveAuthorization(*m_pArchiveRequest);
 	m_pArchiveRequest->Timeout(CTimeout{4000, m_OfficialDownload ? 240000L : 35000L, 1024, 8});
 	m_pArchiveRequest->MaxResponseSize(m_OfficialDownload ? MAX_OFFICIAL_DEMO_BYTES : MAX_DEMO_BYTES);
@@ -1191,9 +1233,13 @@ void CDDFileViewer::RemoveTemporaryDemo()
 	}
 	if(m_aTemporaryDemo[0])
 	{
-		Storage()->RemoveFile(m_aTemporaryDemo, IStorage::TYPE_SAVE);
+		if(!m_UsingCachedDemo)
+			Storage()->RemoveFile(m_aTemporaryDemo, IStorage::TYPE_SAVE);
 		m_aTemporaryDemo[0] = '\0';
 	}
+	m_UsingCachedDemo = false;
+	m_RevalidatingDemo = false;
+	m_DownloadEtag.clear();
 }
 
 bool CDDFileViewer::ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void *pUser)
@@ -1340,6 +1386,17 @@ void CDDFileViewer::UpdateArchive()
 		return;
 	}
 	pRequest->OnValidation(Status == 200);
+	if(std::exchange(m_RevalidatingDemo, false) && Status == 304)
+	{
+		const auto *pCached = FindCachedDemo();
+		if(pCached && pCached->m_Etag == pRequest->ResultEtag())
+			UseCachedDemo(*pCached);
+		else
+			StartDownload(m_Archive.m_Index, false);
+		return;
+	}
+	if(Status == 200 && !m_OfficialDownload)
+		m_DownloadEtag = pRequest->ResultEtag();
 	const bool Ready = Status == 200 && pRequest->State() == EHttpState::DONE;
 	if(Ready && m_OfficialDownload)
 	{
@@ -1382,6 +1439,11 @@ void CDDFileViewer::FinishDownload(int Status, bool Ready, bool TooLarge)
 		{
 			if(!m_pPendingPlayer)
 				CompleteArchivePlayback();
+			return;
+		}
+		if(m_UsingCachedDemo && !WrongMap)
+		{
+			StartDownload(m_Archive.m_Index, false);
 			return;
 		}
 		// A source can contain runs on multiple versions of a map. Try the
@@ -1439,10 +1501,22 @@ void CDDFileViewer::CompleteArchivePlayback()
 {
 	m_ReplaySpectatorId = SPEC_FOLLOW;
 	m_aReplayViewed.fill(false);
-	if(m_aPlayingDemo[0])
-		Storage()->RemoveFile(m_aPlayingDemo, IStorage::TYPE_SAVE);
-	str_copy(m_aPlayingDemo, m_aTemporaryDemo);
+	const auto It = std::ranges::find(m_vCachedDemos, m_DownloadUrl, &CCachedDemo::m_Url);
+	if(It != m_vCachedDemos.end())
+	{
+		if(!m_UsingCachedDemo)
+			Storage()->RemoveFile(It->m_Path.c_str(), IStorage::TYPE_SAVE);
+		m_vCachedDemos.erase(It);
+	}
+	m_vCachedDemos.push_back({m_DownloadUrl, m_aTemporaryDemo, m_DownloadEtag});
+	if(m_vCachedDemos.size() > MAX_CACHED_DEMOS)
+	{
+		Storage()->RemoveFile(m_vCachedDemos.front().m_Path.c_str(), IStorage::TYPE_SAVE);
+		m_vCachedDemos.erase(m_vCachedDemos.begin());
+	}
 	m_aTemporaryDemo[0] = '\0';
+	m_UsingCachedDemo = false;
+	m_DownloadEtag.clear();
 	m_TriedDeviceRenewal = false;
 	m_FallBackToDDNet = false;
 	if(std::exchange(m_SaveArchiveSource, false))
@@ -1492,11 +1566,6 @@ void CDDFileViewer::Close()
 		m_VideoReturn.reset();
 	}
 #endif
-	if(m_aPlayingDemo[0])
-	{
-		Storage()->RemoveFile(m_aPlayingDemo, IStorage::TYPE_SAVE);
-		m_aPlayingDemo[0] = '\0';
-	}
 	m_ArchiveBehindPicker.reset();
 	GameClient()->m_Menus.CloseViewerCutPopup();
 	m_ArchiveOpen = false;
@@ -2103,8 +2172,8 @@ void CDDFileViewer::PlayReplayEvent(const CReplayEvent &Event, bool PlaySound)
 		{
 			const auto &Appearance = m_Current.m_aAppearance[Event.m_Value];
 			Color = Appearance.m_CustomColors ?
-						color_cast<ColorRGBA>(ColorHSLA(Appearance.m_BodyColor).UnclampLighting(ColorHSLA::DARKEST_LGT)) :
-						GameClient()->m_Skins.Find(Appearance.m_aSkin)->m_BloodColor;
+					color_cast<ColorRGBA>(ColorHSLA(Appearance.m_BodyColor).UnclampLighting(ColorHSLA::DARKEST_LGT)) :
+					GameClient()->m_Skins.Find(Appearance.m_aSkin)->m_BloodColor;
 		}
 		m_pReplayEffects->PlayerDeath(Event.m_Pos, Color, 1.0f);
 		break;
@@ -2318,7 +2387,11 @@ void CDDFileViewer::FindStartPosition()
 	const auto SliceEnd = Clock::now() + std::chrono::milliseconds(3);
 	do
 	{
-		const bool Perfect = m_BestPositionDistance == 0.0f &&
+		// On opening, a match within two world units in the same tile is
+		// close enough. A later return through the same spot can be pixel-perfect.
+		const bool ExactOrClose = m_BestPositionDistance == 0.0f ||
+					  (!m_ArchiveBehindPicker && m_BestPositionSteps == 0 && m_BestPositionDistance <= 4.0f);
+		const bool Perfect = ExactOrClose &&
 				     (m_SeekAnchor->m_Checkpoint < 0 || m_BestPositionCheckpoint == m_SeekAnchor->m_Checkpoint);
 		const bool TimedOut = Clock::now() >= m_PositionDeadline;
 		if(!Perfect && !TimedOut && m_pPendingPlayer->ReadNextTick())
@@ -2350,14 +2423,15 @@ void CDDFileViewer::OnRender()
 	if(!Active())
 		return;
 	const CScreenRect SavedScreen = Graphics()->GetScreen();
+	float PlayerStateBottom = 0.0f;
 	if(m_pPlayer)
 	{
 		const CGameInfo Mode = ReplayGameInfo();
 		RenderDemoScene(Mode);
-		RenderReplayHud(Mode);
+		PlayerStateBottom = RenderReplayHud(Mode);
 		RenderReplayCursor();
 	}
-	RenderPlaybackUi();
+	RenderPlaybackUi(PlayerStateBottom);
 	Graphics()->MapScreen(SavedScreen);
 }
 
@@ -2537,7 +2611,8 @@ void CDDFileViewer::RenderDemoScene(const CGameInfo &Mode)
 	{
 		const auto &Manual = *m_ReplayZoom;
 		const float Progress = g_Config.m_ClSmoothZoomTime > 0 ?
-					       std::clamp((Client()->LocalTime() - Manual.m_Start) * 1000.0f / g_Config.m_ClSmoothZoomTime, 0.0f, 1.0f) : 1.0f;
+					       std::clamp((Client()->LocalTime() - Manual.m_Start) * 1000.0f / g_Config.m_ClSmoothZoomTime, 0.0f, 1.0f) :
+					       1.0f;
 		Zoom = mix(Manual.m_From, Manual.m_Target, Progress * Progress * (3.0f - 2.0f * Progress));
 	}
 	m_ReplayCameraCenter = Center;
@@ -2657,7 +2732,7 @@ void CDDFileViewer::RenderDemoScene(const CGameInfo &Mode)
 			continue;
 		const auto &Appearance = m_Current.m_aAppearance[Id];
 		const float Alpha = g_Config.m_ClNamePlatesAlways ? 1.0f :
-			std::clamp(1.0f - std::pow(distance(Aim, Position) / 200.0f, 16.0f), 0.0f, 1.0f);
+								    std::clamp(1.0f - std::pow(distance(Aim, Position) / 200.0f, 16.0f), 0.0f, 1.0f);
 		GameClient()->m_NamePlates.RenderRecordedNamePlate(Id, Position, Appearance.m_aName, Appearance.m_aClan, Id == m_Current.m_LocalId, Alpha, *m_Current.m_aCharacters[Id]);
 	}
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -2712,10 +2787,10 @@ void CDDFileViewer::RenderReplayScoreboard()
 	GameClient()->m_Scoreboard.RenderReplay(m_pPlayer->GetMapInfo()->m_aName, aPlayers, ReplayFocus(), m_Current.m_TimeScore, m_Current.m_MapBestTime ? &*m_Current.m_MapBestTime : nullptr);
 }
 
-void CDDFileViewer::RenderReplayHud(const CGameInfo &Mode)
+float CDDFileViewer::RenderReplayHud(const CGameInfo &Mode)
 {
 	if(!m_Current.m_GameInfo)
-		return;
+		return 0.0f;
 	const auto &Playback = *m_pPlayer->Info();
 	const int Focus = ReplayHudFocus();
 	CHud::CMovementInformation Movement;
@@ -2747,7 +2822,7 @@ void CDDFileViewer::RenderReplayHud(const CGameInfo &Mode)
 	}
 	const auto &MapCollision = m_pReplayMap ? m_pReplayMap->m_Collision : *GameClient()->Collision();
 	const bool ScoreboardActive = m_ReplayScoreboardBind != EMPTY_BIND_SLOT && !m_ArchivePickerOpen;
-	GameClient()->m_Hud.RenderReplay(*m_Current.m_GameInfo, Playback.m_Info.m_CurrentTick, Movement, Focus < 0,
+	return GameClient()->m_Hud.RenderReplay(*m_Current.m_GameInfo, Playback.m_Info.m_CurrentTick, Movement, Focus < 0,
 		Focus == m_ReplayHudPlayer ? m_ReplaySpeedChange : CHud::CSpeedChange{}, ScoreboardActive, ReplayHud, Mode, MapCollision);
 }
 
@@ -2771,7 +2846,7 @@ void CDDFileViewer::RenderReplayCursor()
 	GameClient()->m_Hud.RenderSpectatorCursor(m_ReplayCursor, m_ReplayCameraCenter, m_ReplayCameraZoom);
 }
 
-void CDDFileViewer::RenderPlaybackUi()
+void CDDFileViewer::RenderPlaybackUi(float PlayerStateBottom)
 {
 	Ui()->MapScreen();
 	Ui()->StartCheck();
@@ -2805,7 +2880,7 @@ void CDDFileViewer::RenderPlaybackUi()
 	)
 	{
 		CUIRect Mentions;
-		Screen.HSplitTop(120.0f, nullptr, &Mentions);
+		Screen.HSplitTop(PlayerStateBottom * Screen.h + 8.0f, nullptr, &Mentions);
 		Mentions.HSplitTop(14.0f, &Mentions, nullptr);
 		Mentions.VMargin(12.0f, &Mentions);
 		Ui()->DoLabelMentions(Mentions, m_Mentions, TEXTALIGN_ML);
@@ -2869,7 +2944,8 @@ void CDDFileViewer::KeepReplayBehindPicker()
 		const int Id = ReplayFocus();
 		const int Checkpoint = Id == RecordedPlayer() ? m_ReplayCheckpoint : -1;
 		m_ViewerPosition = Id >= 0 && m_Current.m_aCharacters[Id] ?
-			std::optional<CReplayAnchor>(CReplayAnchor{CharacterPosition(Id), Checkpoint}) : std::nullopt;
+					   std::optional<CReplayAnchor>(CReplayAnchor{CharacterPosition(Id), Checkpoint}) :
+					   std::nullopt;
 		m_ArchiveBehindPicker = m_Archive;
 		Ui()->ClosePopupMenus();
 		Ui()->SetActiveItem(nullptr);
