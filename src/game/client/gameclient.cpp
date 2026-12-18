@@ -480,6 +480,8 @@ CDDFileViewer *CGameClient::ReplayViewer() const
 void CGameClient::EndReplayScene()
 {
 	m_Menus.CloseViewerCutPopup();
+	m_DemoTeeEditor.Close(this);
+	m_DemoTeeEditor.Reset();
 	GameConsole().SetReplayScene(nullptr);
 	m_Binds.ClearActiveBinds();
 	if(ReplayViewer())
