@@ -2706,40 +2706,5 @@ Active: Hook
 Moved ingame
 == 
 
-# DDFile Viewer
-
-Sign in
-== Logg inn
-
-Return
-== Tilbake
-
-Sign in to DDFile to watch player demos.
-== Logg inn på DDFile for å se spillernes demoer.
-
-Confirm code %s in your browser
-== Bekreft koden %s i nettleseren
-
-Could not start video rendering.
-== Kunne ikke starte videogjengivelsen.
-
-No recorded camera data
-== Ingen lagrede kameradata
-
-[DDFile]
-Viewer
-== Avspilling
-
-These demos require %s access on DDFile.
-== Disse demoene krever tilgang til %s på DDFile.
-
-# DDFile Client
-
-Based on BestClient
-== Basert på BestClient
-
-(On Latest)
-== (Nyeste versjon)
-
-(Fetching Update Info)
-== (Ser etter oppdateringer)
+https://wiki.ddnet.org/wiki/Mapping
+== 

@@ -63,6 +63,15 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	if(GameClient()->m_Menus.DoButton_Menu(&s_TelegramButton, BcLocalize("Telegram"), 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f))) // bestclient
 		Client()->ViewLink("https://t.me/bestddnet");
 
+	ExtMenu.HSplitBottom(5.0f, &ExtMenu, nullptr);
+	ExtMenu.HSplitBottom(20.0f, &ExtMenu, &Button);
+	static CButtonContainer s_CheckUpdateButton;
+	if(GameClient()->m_Menus.DoButton_Menu(&s_CheckUpdateButton, BcLocalize("Check update"), 0, &Button, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f))) // bestclient
+	{
+#if defined(CONF_AUTOUPDATE)
+		Updater()->CheckForUpdate();
+#endif
+	}
 
 	// bestclient
 	ExtMenu.HSplitBottom(5.0f, &ExtMenu, nullptr);
@@ -83,6 +92,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	}
 	// bestclient
 
+	constexpr float LogoW = 360.0f;
 	constexpr float LogoH = 103.0f;
 	constexpr float LogoGap = 30.0f;
 	constexpr float ButtonH = 40.0f;
@@ -97,44 +107,14 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	const float BlockStartY = MainView.y + (MainView.h - TotalBlockH) / 2.0f - 50.0f;
 
 	{
-		constexpr float TitleSize = 33.0f;
-		const float TitleY = BlockStartY + 20.0f;
-		constexpr float LogoWidth = 87.0f;
-		constexpr float LogoGap = 12.0f;
-		// The play glyph is the dot of the dotless i in the wordmark.
-		constexpr const char *pWordmark = "File V\u0131ewer";
-		const float PrefixWidth = TextRender()->TextWidth(TitleSize, "DD");
-		const float TitleWidth = PrefixWidth + TextRender()->TextWidth(TitleSize, pWordmark);
-		const float LogoX = MainView.x + (MainView.w - LogoWidth - LogoGap - TitleWidth) * 0.5f;
-		const float TextX = LogoX + LogoWidth + LogoGap;
-
-		Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
+		const float LogoX = MainView.x + MainView.w / 2.0f - LogoW / 2.0f;
+		const IGraphics::CTextureHandle &LogoTexture = GameClient()->m_Menus.BcLogoTexture();
+		Graphics()->TextureSet(LogoTexture.IsValid() && !LogoTexture.IsNullTexture() ? LogoTexture : g_pData->m_aImages[IMAGE_BANNER].m_Id);
 		Graphics()->QuadsBegin();
 		Graphics()->SetColor(1, 1, 1, 1);
-		// Crop the transparent padding around the mascot.
-		Graphics()->QuadsSetSubset(0.15f, 0.18f, 0.83f, 0.81f);
-		IGraphics::CQuadItem QuadItem(LogoX, BlockStartY + 8.0f, LogoWidth, LogoWidth * 0.63f / 0.68f);
-		Graphics()->QuadsDrawTL(&QuadItem, 1);
+		IGraphics::CQuadItem LogoQuad(LogoX, BlockStartY, LogoW, LogoH);
+		Graphics()->QuadsDrawTL(&LogoQuad, 1);
 		Graphics()->QuadsEnd();
-
-		TextRender()->TextColor(1.0f, 0.63f, 0.25f, 1.0f);
-		TextRender()->Text(TextX, TitleY, TitleSize, "DD", -1.0f);
-		TextRender()->TextColor(TextRender()->DefaultTextColor());
-		TextRender()->Text(TextX + PrefixWidth, TitleY, TitleSize, pWordmark, -1.0f);
-
-		constexpr float DotSize = 7.5f;
-		const float DotX = TextX + PrefixWidth + TextRender()->TextWidth(TitleSize, "File V\u0131") - TextRender()->TextWidth(TitleSize, "\u0131") * 0.5f;
-		const CUIRect Dot{DotX - DotSize * 0.5f, TitleY + TitleSize * 0.21f - DotSize * 0.5f, DotSize, DotSize};
-		SetIconMode();
-		TextRender()->SetRenderFlags(TextRender()->GetRenderFlags() | TEXT_RENDER_FLAG_EXTRA_OUTLINE);
-		Ui()->DoLabel(&Dot, FontIcon::PLAY, DotSize, TEXTALIGN_MC);
-		ResetIconMode();
-
-		char aBaseVersion[128];
-		str_format(aBaseVersion, sizeof(aBaseVersion), "%s %s", Localize("Based on BestClient"), BESTCLIENT_VERSION);
-		TextRender()->TextColor(0.89f, 0.90f, 0.93f, 1.0f);
-		TextRender()->Text(TextX, BlockStartY + 57.0f, 13.0f, aBaseVersion, -1.0f);
-		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	}
 
 	const auto ScaleButtonRect = [](const CUIRect &Base, float Scale) -> CUIRect {
@@ -237,88 +217,94 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			NewPage = CMenus::PAGE_SETTINGS;
 	}
 
-	CUIRect ReleaseVersion;
-	CUIRect Header = MainView;
-	Header.HSplitTop(15.0f, &ReleaseVersion, &Header);
-	ReleaseVersion.VSplitRight(40.0f, &ReleaseVersion, nullptr);
-	char aTBuf[64];
-	str_format(aTBuf, sizeof(aTBuf), "v%s", CLIENT_RELEASE_VERSION);
-	Ui()->DoLabel(&ReleaseVersion, aTBuf, 14.0f, TEXTALIGN_MR);
-#if defined(CONF_FAMILY_WINDOWS)
-	using EUpdate = CDDFileUpdate::EState;
-	m_DDFileUpdate.Tick(*Http());
-	const EUpdate UpdateState = m_DDFileUpdate.State();
-	CUIRect UpdateStatus;
-	Header.HSplitTop(15.0f, &UpdateStatus, nullptr);
-	UpdateStatus.VSplitRight(40.0f, &UpdateStatus, nullptr);
-	char aUpdateStatus[96] = "";
-	if(UpdateState == EUpdate::CURRENT)
-		str_copy(aUpdateStatus, Localize("(On Latest)"));
-	else if(UpdateState == EUpdate::CHECKING)
-		str_copy(aUpdateStatus, Localize("(Fetching Update Info)"));
-	if(aUpdateStatus[0])
+#if defined(CONF_AUTOUPDATE)
 	{
-		TextRender()->TextColor(0.87f, 0.87f, 0.89f, 1.0f);
-		Ui()->DoLabel(&UpdateStatus, aUpdateStatus, 14.0f, TEXTALIGN_MR);
-		TextRender()->TextColor(TextRender()->DefaultTextColor());
-	}
-	if(Ui()->MouseHovered(&ReleaseVersion))
-		Ui()->SetHotItem(&m_DDFileUpdate);
-	GameClient()->m_Tooltips.DoToolTip(&m_DDFileUpdate, &ReleaseVersion, m_DDFileUpdate.BuildInfo());
-#endif
+		char aUpdateBuf[128] = "";
+		const IUpdater::EUpdaterState State = Updater()->GetCurrentState();
+		const bool NeedUpdate = Updater()->GetLatestVersionString()[0] != '\0';
+		const bool ShowDownloadButton = State == IUpdater::VERSION_AVAILABLE;
+		const bool ShowRetryButton = NeedUpdate && State == IUpdater::FAIL;
+		const bool ShowRestartButton = State == IUpdater::NEED_RESTART;
+		const bool ShowUpdateProgress = State == IUpdater::DOWNLOADING;
 
-	#if defined(CONF_FAMILY_WINDOWS)
-	CUIRect VersionUpdate = SettingsButton;
-	VersionUpdate.y += SettingsButton.h + ButtonGap;
-	VersionUpdate.h = 20.0f;
-	CUIRect UpdateButton;
-	VersionUpdate.VSplitRight(153.0f, &VersionUpdate, &UpdateButton);
-	static CButtonContainer s_DDFileUpdateButton;
-	auto UpdateAction = [&](const char *pLabel) {
-		return GameClient()->m_Menus.DoButton_Menu(&s_DDFileUpdateButton, pLabel, 0, &UpdateButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f));
-	};
-	char aNotice[192] = "";
-	if(UpdateState == EUpdate::AVAILABLE)
-	{
-		str_format(aNotice, sizeof(aNotice), Localize("Update %s available"), m_DDFileUpdate.Version().c_str());
-		if(UpdateAction(Localize("Update now")))
-			m_DDFileUpdate.Start(*Http());
-	}
-	else if(UpdateState == EUpdate::READY)
-	{
-		str_copy(aNotice, Localize("Update ready"));
-		if(!GameClient()->Editor()->HasUnsavedData() && Client()->State() == IClient::STATE_OFFLINE)
+		if(ShowDownloadButton || ShowRetryButton || ShowRestartButton || ShowUpdateProgress)
 		{
-			if(UpdateAction(Localize("Restart")) && m_DDFileUpdate.PrepareRestart())
-				Client()->Restart();
-		}
-		else
-			Ui()->DoLabel(&UpdateButton, Localize("Restart when ready"), 11.0f, TEXTALIGN_MR);
-	}
-	else if(UpdateState == EUpdate::DOWNLOADING)
-	{
-		str_copy(aNotice, Localize("Downloading update…"));
-		Ui()->RenderProgressBar(UpdateButton, m_DDFileUpdate.Progress() / 100.0f);
-	}
-	else if(UpdateState == EUpdate::STAGING)
-		str_copy(aNotice, Localize("Preparing update…"));
-	else if(UpdateState == EUpdate::FAILED)
-	{
-		str_copy(aNotice, Localize("Update failed"));
-		if(UpdateAction(Localize("Check for updates")))
-			m_DDFileUpdate.Retry(*Http());
-	}
-#if defined(DDFILE_UPDATE_FEED)
-	else if(UpdateState == EUpdate::UNAVAILABLE && UpdateAction(Localize("Check for updates")))
-		m_DDFileUpdate.Retry(*Http());
+			CUIRect UpdateRow = SettingsButton;
+			UpdateRow.y += SettingsButton.h + ButtonGap;
+			UpdateRow.h = 22.0f;
+
+			// bestclient
+			CUIRect UpdateLabel, UpdateButton, ChangelogButton{};
+			const bool ShowChangelogButton = ShowDownloadButton || ShowRetryButton;
+			if(ShowChangelogButton)
+			{
+				const float ButtonFont = 14.0f;
+				const float DownloadW = std::max(90.0f, TextRender()->TextWidth(ButtonFont, Localize("Download")) + 16.0f);
+				const float ChangelogW = std::max(90.0f, TextRender()->TextWidth(ButtonFont, BcLocalize("Changelog")) + 16.0f);
+				UpdateRow.VSplitRight(DownloadW, &UpdateRow, &UpdateButton);
+				UpdateRow.VSplitRight(6.0f, &UpdateRow, nullptr);
+				UpdateRow.VSplitRight(ChangelogW, &UpdateLabel, &ChangelogButton);
+			}
+			else
+			{
+				UpdateRow.VSplitRight(120.0f, &UpdateLabel, &UpdateButton);
+			}
+			// bestclient
+			UpdateLabel.VSplitRight(10.0f, &UpdateLabel, nullptr);
+
+			if(ShowDownloadButton)
+			{
+				str_format(aUpdateBuf, sizeof(aUpdateBuf), Localize("BestClient %s is out!"), Updater()->GetLatestVersionString());
+				TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
+			}
+			else if(ShowUpdateProgress)
+			{
+				if(State == IUpdater::GETTING_MANIFEST)
+					str_copy(aUpdateBuf, Localize("Preparing update..."));
+				else
+					str_format(aUpdateBuf, sizeof(aUpdateBuf), Localize("Downloading %d%%"), Updater()->GetCurrentPercent());
+			}
+			else if(ShowRetryButton)
+			{
+				str_copy(aUpdateBuf, Localize("Update failed"));
+				TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
+			}
+			else if(ShowRestartButton)
+			{
+				str_copy(aUpdateBuf, Localize("Update downloaded"));
+				TextRender()->TextColor(0.7f, 1.0f, 0.7f, 1.0f);
+			}
+
+			Ui()->DoLabel(&UpdateLabel, aUpdateBuf, 14.0f, TEXTALIGN_ML);
+			TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+			if(ShowDownloadButton || ShowRetryButton)
+			{
+				static CButtonContainer s_MenuUpdateDownload;
+				if(GameClient()->m_Menus.DoButton_Menu(&s_MenuUpdateDownload, Localize("Download"), 0, &UpdateButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f)))
+					Updater()->InitiateUpdate();
+				// bestclient
+				static CButtonContainer s_MenuUpdateChangelog;
+				if(GameClient()->m_Menus.DoButton_Menu(&s_MenuUpdateChangelog, BcLocalize("Changelog"), 0, &ChangelogButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f)))
+					NewPage = CMenus::PAGE_CHANGELOG;
+				// bestclient
+			}
+			else if(ShowRestartButton)
+			{
+				static CButtonContainer s_MenuUpdateRestart;
+#if defined(CONF_PLATFORM_ANDROID)
+				const char *pRestartButtonLabel = Localize("Install");
+#else
+				const char *pRestartButtonLabel = Localize("Restart");
 #endif
-	if(aNotice[0])
-	{
-		const auto OldColor = TextRender()->GetTextColor();
-		if(UpdateState == EUpdate::AVAILABLE || UpdateState == EUpdate::FAILED)
-			TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
-		Ui()->DoLabel(&VersionUpdate, aNotice, 14.0f, TEXTALIGN_ML);
-		TextRender()->TextColor(OldColor);
+				if(GameClient()->m_Menus.DoButton_Menu(&s_MenuUpdateRestart, pRestartButtonLabel, 0, &UpdateButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f)))
+					Updater()->ApplyUpdateAndRestart();
+			}
+			else
+			{
+				Ui()->RenderProgressBar(UpdateButton, Updater()->GetCurrentPercent() / 100.0f);
+			}
+		}
 	}
 #endif
 
@@ -345,11 +331,29 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	}
 
 	{
-		CUIRect ConsoleButton;
-		MainView.HSplitBottom(45.0f, nullptr, &ConsoleButton);
-		ConsoleButton.VSplitRight(40.0f, &ConsoleButton, nullptr);
-		ConsoleButton.HSplitTop(20.0f, &ConsoleButton, nullptr);
+		CUIRect CurVersion, ConsoleButton;
+		MainView.HSplitBottom(74.0f, nullptr, &CurVersion);
+		CurVersion.VSplitRight(40.0f, &CurVersion, nullptr);
+		CurVersion.HSplitTop(20.0f, &ConsoleButton, &CurVersion);
+		CurVersion.HSplitTop(5.0f, nullptr, &CurVersion);
 		ConsoleButton.VSplitRight(40.0f, nullptr, &ConsoleButton);
+
+		CUIRect VersionLine1, VersionLine2, VersionLine3;
+		CurVersion.HSplitTop(16.0f, &VersionLine1, &CurVersion);
+		CurVersion.HSplitTop(2.0f, nullptr, &CurVersion);
+		CurVersion.HSplitTop(16.0f, &VersionLine2, &CurVersion);
+		CurVersion.HSplitTop(2.0f, nullptr, &CurVersion);
+		CurVersion.HSplitTop(16.0f, &VersionLine3, &CurVersion);
+
+		char aDDNetBuf[64];
+		char aTClientBuf[64];
+		char aBestClientBuf[64];
+		str_format(aDDNetBuf, sizeof(aDDNetBuf), "DDNet %s", GAME_RELEASE_VERSION);
+		str_format(aTClientBuf, sizeof(aTClientBuf), "TClient %s", TCLIENT_VERSION);
+		str_format(aBestClientBuf, sizeof(aBestClientBuf), "BestClient %s", BESTCLIENT_VERSION);
+		Ui()->DoLabel(&VersionLine1, aDDNetBuf, 14.0f, TEXTALIGN_MR);
+		Ui()->DoLabel(&VersionLine2, aTClientBuf, 14.0f, TEXTALIGN_MR);
+		Ui()->DoLabel(&VersionLine3, aBestClientBuf, 14.0f, TEXTALIGN_MR);
 
 		static CButtonContainer s_ConsoleButton;
 		SetIconMode();

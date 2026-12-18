@@ -2706,40 +2706,5 @@ Active: Hook
 Moved ingame
 == 
 
-# DDFile Viewer
-
-Sign in
-== Кирүү
-
-Return
-== Артка
-
-Sign in to DDFile to watch player demos.
-== Оюнчулардын демолорун көрүү үчүн DDFile'га кириңиз.
-
-Confirm code %s in your browser
-== Браузерде %s кодун ырастоо
-
-Could not start video rendering.
-== Видео түзүүнү баштоо мүмкүн болгон жок.
-
-No recorded camera data
-== Камеранын жазылган маалыматы жок
-
-[DDFile]
-Viewer
-== Көрүү
-
-These demos require %s access on DDFile.
-== Бул демолорду көрүү үчүн DDFile'да %s долбооруна кирүү укугу керек.
-
-# DDFile Client
-
-Based on BestClient
-== Негизи: BestClient
-
-(On Latest)
-== (Эң акыркы нуска)
-
-(Fetching Update Info)
-== (Жаңыртуулар текшерилүүдө)
+https://wiki.ddnet.org/wiki/Mapping
+== 
