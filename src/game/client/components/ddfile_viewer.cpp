@@ -2941,12 +2941,7 @@ void CDDFileViewer::RenderPlaybackUi(float PlayerStateBottom)
 		else if(m_pPendingPlayer)
 			pStatus = Localize("Finding your position");
 
-		CUIRect Actions = Menus.RenderLoadingPanel(Localize("Preparing demo playback"), pStatus, Progress);
-		Actions.HSplitTop(8.0f, nullptr, &Actions);
-		Actions.HSplitTop(26.0f, &Actions, nullptr);
-		Actions.VMargin(std::max(0.0f, (Actions.w - 120.0f) / 2.0f), &Actions);
-		static CButtonContainer s_Cancel;
-		if(Menus.DoButton_Menu(&s_Cancel, Localize("Cancel"), 0, &Actions))
+		if(Menus.RenderLoadingPanel(Localize("Preparing demo playback"), pStatus, Progress, true))
 			CancelOpening();
 		RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
 		Ui()->FinishCheck();
