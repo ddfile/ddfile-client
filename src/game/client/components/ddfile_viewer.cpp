@@ -692,7 +692,8 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, bool UseVideo, const std
 	}
 
 	const auto &From = m_pNativeScene ? *m_pNativeScene->Collision() : m_pReplayMap ? m_pReplayMap->m_Collision : *GameClient()->Collision();
-	const auto &To = pReplayMap ? pReplayMap->m_Collision : *GameClient()->Collision();
+	const bool SameNativeMap = m_pNativeScene && Map.m_Sha256 && *Map.m_Sha256 == m_pNativeScene->Map()->Sha256();
+	const auto &To = SameNativeMap ? From : pReplayMap ? pReplayMap->m_Collision : *GameClient()->Collision();
 	const int Camera = m_Archive.m_Index >= 0 ? m_Archive.m_Runs[m_Archive.m_Index].m_Camera : -1;
 	if(!Anchor || (str_comp(Header.m_aType, "server") == 0 && Camera < 0) ||
 		(&From != &To && !SameReplaySection(From, To, Anchor->m_Position)))
@@ -3150,9 +3151,13 @@ void CDDFileViewer::KeepReplayBehindPicker()
 		{
 			const auto &Snap = m_pNativeScene->m_Snap;
 			const int Id = Snap.m_SpecInfo.m_Active ? Snap.m_SpecInfo.m_SpectatorId : Snap.m_LocalClientId;
-			const vec2 Position = Id >= 0 && Id < MAX_CLIENTS && Snap.m_aCharacters[Id].m_Active ?
-						      m_pNativeScene->m_aClients[Id].m_RenderPos : m_pNativeScene->m_Camera.m_Center;
-			m_ViewerPosition = CReplayAnchor{Position, -1};
+			vec2 Position = m_pNativeScene->m_Camera.m_Center;
+			if(Id >= 0 && Id < MAX_CLIENTS && Snap.m_aCharacters[Id].m_Active)
+			{
+				const auto &Character = Snap.m_aCharacters[Id].m_Cur;
+				Position = vec2(Character.m_X, Character.m_Y);
+			}
+			m_ViewerPosition = CReplayAnchor{Position, CheckpointAt(*m_pNativeScene->Collision(), Position, -1)};
 			m_NativeWasPaused = DemoPlayer()->BaseInfo()->m_Paused;
 			DemoPlayer()->Pause();
 		}
