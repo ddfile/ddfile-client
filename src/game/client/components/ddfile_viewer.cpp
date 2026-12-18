@@ -948,7 +948,12 @@ void CDDFileViewer::SelectArchive(int Source)
 	CancelArchiveRequest();
 	m_Archive.m_Source = Source;
 	if(Source == 1)
+	{
 		m_pArchiveProject = MenuArchiveProject();
+		// On an official DDNet server, a signed-in player can request the list directly.
+		if(!m_pArchiveProject && !m_LoginTicket.empty() && str_comp(m_pServerProject, "DDNet") == 0)
+			m_pArchiveProject = m_pServerProject;
+	}
 	m_TriedDeviceRenewal = false;
 	m_Archive.m_TeamBoard = g_Config.m_ClDdfileViewerTeamRank;
 	m_Archive.m_Count = 0;
