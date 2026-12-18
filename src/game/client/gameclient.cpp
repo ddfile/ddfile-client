@@ -356,13 +356,17 @@ void CGameClient::ClearLiveInputForReplay()
 	m_Controls.m_aInputData[IClient::CONN_MAIN].m_Hook = 0;
 }
 
-void CGameClient::ResetReplayScene(bool FromViewer)
+void CGameClient::ResetReplayScene(bool FromViewer, bool KeepCamera)
 {
+	const int SpectatorId = m_DemoSpecId;
 	ResetGameState();
-	m_Camera.OnReset();
+	if(KeepCamera)
+		m_DemoSpecId = SpectatorId;
+	else
+		m_Camera.OnReset();
 	m_Spectator.OnReset();
 	m_Scoreboard.OnReset();
-	m_Menus.SetActive(true);
+	m_Menus.SetActive(!Client()->DemoPlayer_IsRenderingInGame());
 	m_GameWorld.m_Core.InitSwitchers(m_Collision.m_HighestSwitchNumber);
 	LoadMapSettings();
 	GameConsole().SetReplayScene(this);
@@ -371,7 +375,7 @@ void CGameClient::ResetReplayScene(bool FromViewer)
 		auto &Viewer = m_pLiveGameClient->m_DDFileViewer;
 		Viewer.SetNativeScene(this);
 		const int Camera = Viewer.ArchiveCamera();
-		if(Camera >= 0 && Camera < MAX_CLIENTS)
+		if(!KeepCamera && Camera >= 0 && Camera < MAX_CLIENTS)
 			m_DemoSpecId = Camera;
 	}
 }
@@ -388,6 +392,7 @@ CDDFileViewer *CGameClient::ReplayViewer() const
 
 void CGameClient::EndReplayScene()
 {
+	m_Menus.CloseViewerCutPopup();
 	GameConsole().SetReplayScene(nullptr);
 	m_Binds.ClearActiveBinds();
 	if(ReplayViewer())

@@ -71,7 +71,36 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	bool m_ReplaySceneActive = false;
 	bool m_ReplaySceneFromViewer = false;
 	bool m_ReplaySceneCloseRequested = false;
+	int m_ReplayStorageType = 0;
 	void StopInGameDemo();
+	const char *LoadInGameDemo(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex, std::optional<int> StartTick, bool FromViewer);
+#if defined(CONF_VIDEORECORDER)
+	struct CReplayVideoRequest
+	{
+		std::string m_CutPath;
+		std::string m_VideoPath;
+		int m_SpeedIndex;
+		bool m_StartPaused;
+	};
+	struct CReplayVideoReturn
+	{
+		std::string m_Filename;
+		int m_StorageType;
+		CDemoPlayer::CFileIndex m_Index;
+		int m_NextTick;
+		int m_SpeedIndex;
+		float m_Speed;
+		bool m_Paused;
+		int m_SliceBegin;
+		int m_SliceEnd;
+	};
+	std::optional<CReplayVideoRequest> m_ReplayVideoRequest;
+	std::optional<CReplayVideoReturn> m_ReplayVideoReturn;
+	bool m_ReplayVideoStopRequested = false;
+	void StartInGameDemoVideo();
+	void RestoreAfterInGameDemoVideo();
+	void AdvanceDemoVideoFrame();
+#endif
 	IEngineGraphics *m_pGraphics = nullptr;
 	IEngineHttp *m_pHttp = nullptr;
 	IEngineInput *m_pInput = nullptr;
@@ -453,6 +482,7 @@ public:
 #if defined(CONF_VIDEORECORDER)
 	void StartVideo(const char *pFilename, bool WithTimestamp);
 	bool StartDemoVideo(const char *pFilename) override;
+	const char *DemoPlayer_RenderInGame(const char *pCutPath, const char *pVideoPath, int SpeedIndex, bool StartPaused) override;
 	static void Con_StartVideo(IConsole::IResult *pResult, void *pUserData);
 	static void Con_StopVideo(IConsole::IResult *pResult, void *pUserData);
 	const char *DemoPlayer_Render(const char *pFilename, int StorageType, const char *pVideoName, int SpeedIndex, bool StartPaused = false) override;
@@ -495,6 +525,8 @@ public:
 	bool DemoPlayer_CanPlayInGame() const override;
 	const char *DemoPlayer_PlayInGame(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex = nullptr, std::optional<int> StartTick = std::nullopt, bool FromViewer = false) override;
 	bool DemoPlayer_RequestInGameClose() override;
+	bool DemoPlayer_IsInGame() const override { return m_ReplaySceneActive; }
+	bool DemoPlayer_IsRenderingInGame() const override;
 	void DemoRecorder_Start(const char *pFilename, bool WithTimestamp, int Recorder) override;
 	void DemoRecorder_Stop(int Recorder);
 	void DemoRecorder_HandleAutoStart() override;
@@ -539,7 +571,7 @@ public:
 
 	void DemoSliceBegin() override;
 	void DemoSliceEnd() override;
-	void DemoSlice(const char *pDstPath, CLIENTFUNC_FILTER pfnFilter, void *pUser) override;
+	bool DemoSlice(const char *pDstPath, int StartTick, int EndTick, CLIENTFUNC_FILTER pfnFilter, void *pUser) override;
 	virtual void SaveReplay(int Length, const char *pFilename = "");
 
 	bool EditorHasUnsavedData() const override { return m_pEditor->HasUnsavedData(); }

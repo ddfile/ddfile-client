@@ -1625,7 +1625,7 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 		Box.HSplitBottom(20.0f, &Box, &Row);
 		Row.VSplitMid(&Row, &ShowHudButton, 20.0f);
 
-		if(!m_aViewerCutPath[0] && DoButton_CheckBox(&g_Config.m_ClVideoShowhud, Localize("Show ingame HUD"), g_Config.m_ClVideoShowhud, &ShowHudButton))
+		if((!m_aViewerCutPath[0] || Client()->DemoPlayer_IsInGame()) && DoButton_CheckBox(&g_Config.m_ClVideoShowhud, Localize("Show ingame HUD"), g_Config.m_ClVideoShowhud, &ShowHudButton))
 			g_Config.m_ClVideoShowhud ^= 1;
 
 		// slowdown
@@ -2286,7 +2286,9 @@ void CMenus::PopupConfirmDemoReplaceVideo()
 		str_format(aVideoPath, sizeof(aVideoPath), "videos/%s", aVideoName);
 		if(!str_endswith(aVideoPath, ".mp4"))
 			str_append(aVideoPath, ".mp4");
-		pError = GameClient()->m_DDFileViewer.RenderCut(m_aViewerCutPath, aVideoPath, m_Speed, m_StartPaused);
+		pError = Client()->DemoPlayer_IsInGame() ?
+				 Client()->DemoPlayer_RenderInGame(m_aViewerCutPath, aVideoPath, m_Speed, m_StartPaused) :
+				 GameClient()->m_DDFileViewer.RenderCut(m_aViewerCutPath, aVideoPath, m_Speed, m_StartPaused);
 	}
 	else
 		pError = Client()->DemoPlayer_Render(aBuf, m_DemolistStorageType, aVideoName, m_Speed, m_StartPaused);
@@ -2354,6 +2356,8 @@ bool CMenus::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
 
 bool CMenus::OnInput(const IInput::CEvent &Event)
 {
+	if(Client()->DemoPlayer_IsRenderingInGame() && (Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
+		return Client()->DemoPlayer_RequestInGameClose();
 	if(auto *pViewer = GameClient()->ReplayViewer(); pViewer && pViewer->HandleArchiveInput(Event))
 		return true;
 	// Escape key is always handled to activate/deactivate menu

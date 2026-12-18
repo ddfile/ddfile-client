@@ -124,7 +124,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 
 	// When rendering a demo and starting paused, render the pause indicator permanently.
 #if defined(CONF_VIDEORECORDER)
-	const bool VideoRendering = !InGameViewer && IVideo::Current() != nullptr;
+	const bool VideoRendering = (!InGameViewer || pNativeViewer) && IVideo::Current() != nullptr;
 	bool InitialVideoPause = VideoRendering && m_LastPauseChange < 0.0f && pInfo->m_Paused;
 #else
 	const bool VideoRendering = false;
@@ -334,7 +334,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 			m_LastSpeedChange = 0.0f;
 	}
 
-	if(CurrentTick == TotalTicks && !BlockPlaybackInput)
+	if(CurrentTick == TotalTicks && !BlockPlaybackInput && !Client()->DemoPlayer_IsRenderingInGame())
 	{
 		pPlayer->Pause();
 		PositionToSeek = 0.0f;
@@ -757,7 +757,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 #else
 		const bool VideoRenderingBlocksCut = false;
 #endif
-		const bool ExportAllowed = pPlayer && !pNativeViewer;
+		const bool ExportAllowed = pPlayer != nullptr;
 		const bool SliceEnabled = ExportAllowed && !VideoRenderingBlocksCut;
 		ButtonBar.VSplitLeft(Margins, nullptr, &ButtonBar);
 		ButtonBar.VSplitLeft(ButtonbarHeight, &Button, &ButtonBar);
@@ -951,7 +951,8 @@ bool CMenus::CloseViewerCutPopup()
 void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView, IDemoPlayer &Player, bool InGameViewer, int SliceBegin, int SliceEnd)
 {
 	const IDemoPlayer::CInfo *pInfo = Player.BaseInfo();
-	const char *pFolder = InGameViewer ? "demos" : m_aCurrentDemoFolder;
+	const bool InGamePlayback = InGameViewer || Client()->DemoPlayer_IsInGame();
+	const char *pFolder = InGamePlayback ? "demos" : m_aCurrentDemoFolder;
 
 	CUIRect Box;
 	MainView.Margin(150.0f, &Box);
@@ -1068,10 +1069,13 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView, IDemoPlayer &Playe
 	{
 		char aPath[IO_MAX_PATH_LENGTH];
 		str_format(aPath, sizeof(aPath), "%s/%s.demo", pFolder, m_DemoSliceInput.GetString());
-		if(InGameViewer)
+		if(InGamePlayback)
 		{
 			s_ConfirmPopupContext.Reset();
-			if(GameClient()->m_DDFileViewer.ExportCut(aPath, CMenus::DemoFilterChat, &s_RemoveChat))
+			const bool Saved = Client()->DemoPlayer_IsInGame() ?
+						   Client()->DemoSlice(aPath, SliceBegin, SliceEnd, DemoFilterChat, &s_RemoveChat) :
+						   GameClient()->m_DDFileViewer.ExportCut(aPath, DemoFilterChat, &s_RemoveChat);
+			if(Saved)
 			{
 				CloseViewerCutPopup();
 #if defined(CONF_VIDEORECORDER)
@@ -1097,7 +1101,7 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView, IDemoPlayer &Playe
 		if(str_endswith(m_aCurrentDemoSelectionName, ".demo"))
 			m_aCurrentDemoSelectionName[str_length(m_aCurrentDemoSelectionName) - str_length(".demo")] = '\0';
 
-		Client()->DemoSlice(aPath, CMenus::DemoFilterChat, &s_RemoveChat);
+		Client()->DemoSlice(aPath, SliceBegin, SliceEnd, DemoFilterChat, &s_RemoveChat);
 		DemolistPopulate();
 		DemolistOnUpdate(false);
 		m_DemoPlayerState = DEMOPLAYER_NONE;

@@ -242,9 +242,12 @@ public:
 	virtual bool DemoPlayer_CanPlayInGame() const = 0;
 	virtual const char *DemoPlayer_PlayInGame(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex = nullptr, std::optional<int> StartTick = std::nullopt, bool FromViewer = false) = 0;
 	virtual bool DemoPlayer_RequestInGameClose() = 0;
+	virtual bool DemoPlayer_IsInGame() const = 0;
+	virtual bool DemoPlayer_IsRenderingInGame() const = 0;
 #if defined(CONF_VIDEORECORDER)
 	virtual const char *DemoPlayer_Render(const char *pFilename, int StorageType, const char *pVideoName, int SpeedIndex, bool StartPaused = false) = 0;
 	virtual bool StartDemoVideo(const char *pFilename) = 0;
+	virtual const char *DemoPlayer_RenderInGame(const char *pCutPath, const char *pVideoPath, int SpeedIndex, bool StartPaused) = 0;
 #endif
 	virtual void DemoRecorder_Start(const char *pFilename, bool WithTimestamp, int Recorder) = 0;
 	virtual void DemoRecorder_HandleAutoStart() = 0;
@@ -355,7 +358,7 @@ public:
 
 	virtual void DemoSliceBegin() = 0;
 	virtual void DemoSliceEnd() = 0;
-	virtual void DemoSlice(const char *pDstPath, CLIENTFUNC_FILTER pfnFilter, void *pUser) = 0;
+	virtual bool DemoSlice(const char *pDstPath, int StartTick, int EndTick, CLIENTFUNC_FILTER pfnFilter, void *pUser) = 0;
 
 	enum class EInfoState
 	{
@@ -418,7 +421,7 @@ protected:
 public:
 	virtual std::unique_ptr<IGameClient> CreateReplayScene() = 0;
 	virtual void SetReplayMap(std::unique_ptr<IMap> pMap) = 0;
-	virtual void ResetReplayScene(bool FromViewer) = 0;
+	virtual void ResetReplayScene(bool FromViewer, bool KeepCamera) = 0;
 	virtual void UpdateReplayViewer() = 0;
 	virtual void EndReplayScene() = 0;
 	virtual void ClearLiveInputForReplay() = 0;

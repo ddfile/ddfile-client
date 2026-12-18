@@ -596,7 +596,7 @@ public:
 	void OnRender() override;
 	std::unique_ptr<IGameClient> CreateReplayScene() override;
 	void SetReplayMap(std::unique_ptr<IMap> pMap) override;
-	void ResetReplayScene(bool FromViewer) override;
+	void ResetReplayScene(bool FromViewer, bool KeepCamera) override;
 	void UpdateReplayViewer() override;
 	CDDFileViewer *ReplayViewer() const;
 	void EndReplayScene() override;

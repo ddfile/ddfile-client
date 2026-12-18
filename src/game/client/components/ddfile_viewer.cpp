@@ -1346,7 +1346,7 @@ void CDDFileViewer::RemoveTemporaryDemo()
 
 bool CDDFileViewer::ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void *pUser)
 {
-	if(!PlaybackVisible())
+	if(!m_pPlayer)
 		return false;
 	CDemoEditor Editor;
 	Editor.Init(&m_Delta, &m_Delta, Storage());
@@ -1356,7 +1356,7 @@ bool CDDFileViewer::ExportCut(const char *pPath, DEMOFUNC_FILTER pfnFilter, void
 #if defined(CONF_VIDEORECORDER)
 const char *CDDFileViewer::RenderCut(const char *pCutPath, const char *pVideoName, int SpeedIndex, bool StartPaused)
 {
-	if(!PlaybackVisible() || IVideo::Current() || m_VideoReturn)
+	if(!m_pPlayer || IVideo::Current() || m_VideoReturn)
 		return Localize("Could not start video rendering.");
 	m_VideoReturn = CVideoReturn{std::move(m_pPlayer), std::move(m_pReplayMap), std::move(m_Current),
 		std::move(m_Previous), m_ReplayTuning, m_aReplayTeams, m_ReplayCheckpoint, m_SliceBegin, m_SliceEnd};

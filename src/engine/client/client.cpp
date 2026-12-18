@@ -1222,6 +1222,15 @@ void CClient::Render()
 	if(m_ReplaySceneActive)
 	{
 		m_RenderingReplayScene = true;
+#if defined(CONF_VIDEORECORDER)
+		// In-game network updates can run more often than rendered video frames.
+		if(m_ReplayVideoReturn && IVideo::Current())
+		{
+			AdvanceDemoVideoFrame();
+			m_DemoPlayer.Update();
+			UpdateDemoIntraTimers();
+		}
+#endif
 		m_pReplayScene->OnRender();
 		m_RenderingReplayScene = false;
 		if(m_ReplaySceneCloseRequested)
@@ -2846,8 +2855,15 @@ void CClient::Update()
 {
 	PumpNetwork();
 
+#if defined(CONF_VIDEORECORDER)
+	if(m_ReplayVideoReturn && (m_ReplayVideoStopRequested || !IVideo::Current()))
+		RestoreAfterInGameDemoVideo();
+	if(m_ReplayVideoRequest)
+		StartInGameDemoVideo();
+#endif
+
 	// Viewer handles archive requests in the live session.
-	if(m_ReplaySceneActive && m_ReplaySceneFromViewer)
+	if(m_ReplaySceneActive && m_ReplaySceneFromViewer && !DemoPlayer_IsRenderingInGame())
 		GameClient()->UpdateReplayViewer();
 
 	// update editor/gameclient, before input snapping
@@ -2859,8 +2875,11 @@ void CClient::Update()
 		{
 			m_RenderingReplayScene = true;
 			m_pReplayScene->OnUpdate();
-			m_DemoPlayer.Update();
-			UpdateDemoIntraTimers();
+			if(!DemoPlayer_IsRenderingInGame())
+			{
+				m_DemoPlayer.Update();
+				UpdateDemoIntraTimers();
+			}
 			m_RenderingReplayScene = false;
 		}
 	}
@@ -2875,12 +2894,7 @@ void CClient::Update()
 		{
 #if defined(CONF_VIDEORECORDER)
 			if(IVideo::Current())
-			{
-				IVideo::Current()->NextVideoFrame();
-				IVideo::Current()->NextAudioFrameTimeline([this](short *pFinalOut, unsigned Frames) {
-					Sound()->Mix(pFinalOut, Frames);
-				});
-			}
+				AdvanceDemoVideoFrame();
 #endif
 
 			m_DemoPlayer.Update();
@@ -4105,12 +4119,19 @@ void CClient::SaveReplay(const int Length, const char *pFilename)
 	}
 }
 
-void CClient::DemoSlice(const char *pDstPath, CLIENTFUNC_FILTER pfnFilter, void *pUser)
+bool CClient::DemoSlice(const char *pDstPath, int StartTick, int EndTick, CLIENTFUNC_FILTER pfnFilter, void *pUser)
 {
-	if(m_DemoPlayer.IsPlaying())
+	if(!m_DemoPlayer.IsPlaying())
+		return false;
+	const int SliceBegin = g_Config.m_ClDemoSliceBegin;
+	const int SliceEnd = g_Config.m_ClDemoSliceEnd;
+	const bool Saved = m_DemoEditor.Slice(m_DemoPlayer.Filename(), pDstPath, StartTick, EndTick, pfnFilter, pUser);
+	if(m_ReplaySceneActive)
 	{
-		m_DemoEditor.Slice(m_DemoPlayer.Filename(), pDstPath, g_Config.m_ClDemoSliceBegin, g_Config.m_ClDemoSliceEnd, pfnFilter, pUser);
+		g_Config.m_ClDemoSliceBegin = SliceBegin;
+		g_Config.m_ClDemoSliceEnd = SliceEnd;
 	}
+	return Saved;
 }
 
 void CClient::StopInGameDemo()
@@ -4120,6 +4141,11 @@ void CClient::StopInGameDemo()
 	m_ReplaySceneActive = false;
 	m_ReplaySceneFromViewer = false;
 	m_ReplaySceneCloseRequested = false;
+#if defined(CONF_VIDEORECORDER)
+	m_ReplayVideoRequest.reset();
+	m_ReplayVideoReturn.reset();
+	m_ReplayVideoStopRequested = false;
+#endif
 	m_pReplayScene->EndReplayScene();
 	m_DemoPlayer.Stop();
 }
@@ -4128,8 +4154,24 @@ bool CClient::DemoPlayer_RequestInGameClose()
 {
 	if(!m_ReplaySceneActive)
 		return false;
+#if defined(CONF_VIDEORECORDER)
+	if(m_ReplayVideoReturn)
+	{
+		m_ReplayVideoStopRequested = true;
+		return true;
+	}
+#endif
 	m_ReplaySceneCloseRequested = true;
 	return true;
+}
+
+bool CClient::DemoPlayer_IsRenderingInGame() const
+{
+#if defined(CONF_VIDEORECORDER)
+	return m_ReplayVideoReturn.has_value();
+#else
+	return false;
+#endif
 }
 
 bool CClient::DemoPlayer_CanPlayInGame() const
@@ -4139,9 +4181,14 @@ bool CClient::DemoPlayer_CanPlayInGame() const
 
 const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex, std::optional<int> StartTick, bool FromViewer)
 {
-	if(!DemoPlayer_CanPlayInGame() || (m_DemoPlayer.IsPlaying() && !(FromViewer && m_ReplaySceneFromViewer)))
+	if(!DemoPlayer_CanPlayInGame() || (m_DemoPlayer.IsPlaying() && !(FromViewer && m_ReplaySceneFromViewer && !DemoPlayer_IsRenderingInGame())))
 		return "Experimental playback requires a single 0.6 connection";
 	StopInGameDemo();
+	return LoadInGameDemo(pFilename, StorageType, pIndex, StartTick, FromViewer);
+}
+
+const char *CClient::LoadInGameDemo(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex, std::optional<int> StartTick, bool FromViewer)
+{
 	if(m_DemoPlayer.Load(Storage(), pFilename, StorageType, pIndex) != 0)
 		return m_DemoPlayer.ErrorMessage();
 	const CMapInfo &Info = *m_DemoPlayer.GetMapInfo();
@@ -4175,20 +4222,21 @@ const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageTyp
 	m_ReplayServerInfo.m_MapSize = Info.m_Size;
 	m_DemoPlayer.SetListener(this);
 	m_RenderingReplayScene = true;
-	m_pReplayScene->ResetReplayScene(FromViewer);
+	m_pReplayScene->ResetReplayScene(FromViewer, m_ReplaySceneActive);
 	m_DemoPlayer.Play();
 	const bool Started = m_DemoPlayer.IsPlaying() && (!StartTick || m_DemoPlayer.SetPos(*StartTick));
 	m_RenderingReplayScene = false;
-	m_ReplaySceneActive = Started && m_DemoPlayer.IsPlaying();
-	m_ReplaySceneFromViewer = m_ReplaySceneActive && FromViewer;
-	if(m_ReplaySceneActive)
-		GameClient()->ClearLiveInputForReplay();
-	else
+	if(!Started || !m_DemoPlayer.IsPlaying())
 	{
-		m_pReplayScene->EndReplayScene();
+		if(!m_ReplaySceneActive)
+			m_pReplayScene->EndReplayScene();
 		m_DemoPlayer.Stop();
 		return Localize("Could not open the demo.");
 	}
+	m_ReplaySceneActive = true;
+	m_ReplaySceneFromViewer = FromViewer;
+	m_ReplayStorageType = StorageType;
+	GameClient()->ClearLiveInputForReplay();
 	return nullptr;
 }
 
@@ -4253,6 +4301,70 @@ const char *CClient::DemoPlayer_Play(const char *pFilename, int StorageType)
 }
 
 #if defined(CONF_VIDEORECORDER)
+void CClient::AdvanceDemoVideoFrame()
+{
+	IVideo::Current()->NextVideoFrame();
+	IVideo::Current()->NextAudioFrameTimeline([this](short *pFinalOut, unsigned Frames) {
+		Sound()->Mix(pFinalOut, Frames);
+	});
+}
+
+const char *CClient::DemoPlayer_RenderInGame(const char *pCutPath, const char *pVideoPath, int SpeedIndex, bool StartPaused)
+{
+	if(!m_ReplaySceneActive || !m_DemoPlayer.IsPlaying() || IVideo::Current() || m_ReplayVideoRequest || m_ReplayVideoReturn ||
+		!in_range(SpeedIndex, 0, static_cast<int>(std::size(DEMO_SPEEDS)) - 1) || !Storage()->FileExists(pCutPath, IStorage::TYPE_SAVE))
+		return Localize("Could not start video rendering.");
+	// Opening a cut resets the demo UI, so wait until the current render call finishes.
+	m_ReplayVideoRequest.emplace(CReplayVideoRequest{pCutPath, pVideoPath, SpeedIndex, StartPaused});
+	return nullptr;
+}
+
+void CClient::StartInGameDemoVideo()
+{
+	auto Request = std::exchange(m_ReplayVideoRequest, std::nullopt);
+	if(!m_ReplaySceneActive || !m_DemoPlayer.IsPlaying())
+		return;
+
+	const auto &Info = *m_DemoPlayer.Info();
+	m_ReplayVideoReturn.emplace(CReplayVideoReturn{
+		m_DemoPlayer.Filename(), m_ReplayStorageType, m_DemoPlayer.TakeFileIndex(), Info.m_NextTick,
+		m_DemoPlayer.SpeedIndex(), Info.m_Info.m_Speed, Info.m_Info.m_Paused,
+		g_Config.m_ClDemoSliceBegin, g_Config.m_ClDemoSliceEnd});
+	m_DemoPlayer.Stop();
+	Sound()->StopAll();
+	const char *pError = LoadInGameDemo(Request->m_CutPath.c_str(), IStorage::TYPE_SAVE, nullptr, std::nullopt, m_ReplaySceneFromViewer);
+	if(pError || !StartDemoVideo(Request->m_VideoPath.c_str()))
+	{
+		const std::string Error = pError ? pError : Localize("Could not start video rendering.");
+		RestoreAfterInGameDemoVideo();
+		AddWarning(SWarning(Localize("Render demo"), Error.c_str()));
+		return;
+	}
+	m_DemoPlayer.SetSpeedIndex(Request->m_SpeedIndex);
+	if(Request->m_StartPaused)
+		m_DemoPlayer.Pause();
+}
+
+void CClient::RestoreAfterInGameDemoVideo()
+{
+	auto Saved = std::exchange(m_ReplayVideoReturn, std::nullopt);
+	m_ReplayVideoStopRequested = false;
+	m_DemoPlayer.Stop();
+	const auto *pIndex = Saved->m_Index.m_Size >= 0 && !Saved->m_Index.m_vKeyFrames.empty() ? &Saved->m_Index : nullptr;
+	if(const char *pError = LoadInGameDemo(Saved->m_Filename.c_str(), Saved->m_StorageType, pIndex, Saved->m_NextTick, m_ReplaySceneFromViewer))
+	{
+		AddWarning(SWarning(Localize("Error loading demo"), pError));
+		StopInGameDemo();
+		return;
+	}
+	m_DemoPlayer.SetSpeedIndex(Saved->m_SpeedIndex);
+	m_DemoPlayer.SetSpeed(Saved->m_Speed);
+	if(Saved->m_Paused)
+		m_DemoPlayer.Pause();
+	g_Config.m_ClDemoSliceBegin = Saved->m_SliceBegin;
+	g_Config.m_ClDemoSliceEnd = Saved->m_SliceEnd;
+}
+
 const char *CClient::DemoPlayer_Render(const char *pFilename, int StorageType, const char *pVideoName, int SpeedIndex, bool StartPaused)
 {
 	const char *pError = DemoPlayer_Play(pFilename, StorageType);
