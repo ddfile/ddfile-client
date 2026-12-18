@@ -147,7 +147,10 @@ class CGameConsole : public CComponent
 		friend class CGameConsole;
 	};
 
-	class IConsole *m_pConsole;
+	CGameClient *m_pReplayScene = nullptr;
+	CGameClient *GameClient() const;
+	CUi *Ui() const;
+	IConsole *CommandConsole() const;
 	CConsoleLogger *m_pConsoleLogger = nullptr;
 
 	CInstance m_LocalConsole;
@@ -211,6 +214,8 @@ public:
 	bool OnInput(const IInput::CEvent &Event) override;
 	void Prompt(char (&aPrompt)[32]);
 
+	void RegisterCommands(IConsole &CommandConsole);
+	void SetReplayScene(CGameClient *pReplayScene);
 	void Toggle(int Type);
 	bool IsActive() const { return m_ConsoleState != CONSOLE_CLOSED; }
 

@@ -417,6 +417,7 @@ public:
 	virtual std::unique_ptr<IGameClient> CreateReplayScene() = 0;
 	virtual void SetReplayMap(std::unique_ptr<IMap> pMap) = 0;
 	virtual void ResetReplayScene() = 0;
+	virtual void EndReplayScene() = 0;
 	virtual void ClearLiveInputForReplay() = 0;
 	virtual void OnConsoleInit() = 0;
 

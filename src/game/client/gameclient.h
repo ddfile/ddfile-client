@@ -597,6 +597,8 @@ public:
 	std::unique_ptr<IGameClient> CreateReplayScene() override;
 	void SetReplayMap(std::unique_ptr<IMap> pMap) override;
 	void ResetReplayScene() override;
+	void EndReplayScene() override;
+	CGameConsole &GameConsole() { return m_pLiveGameClient ? m_pLiveGameClient->m_GameConsole : m_GameConsole; }
 	bool RenderReplayLoadingBackground();
 	void ClearLiveInputForReplay() override;
 	void OnUpdate() override;

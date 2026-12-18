@@ -84,6 +84,9 @@ public:
 	static const char *GetModifierName(int Modifier);
 	void GetKeyBindName(int Key, int ModifierMask, char *pBuf, size_t BufSize) const;
 
+	void SetBindingSource(const CBinds &Source) { m_pBindingSource = &Source; }
+	void ClearActiveBinds() { m_vActiveBinds.clear(); }
+
 	void OnConsoleInit() override;
 	bool OnInput(const IInput::CEvent &Event) override;
 
@@ -93,6 +96,7 @@ public:
 
 private:
 	char *m_aapKeyBindings[KeyModifier::COMBINATION_COUNT][KEY_LAST];
+	const CBinds *m_pBindingSource = nullptr;
 	std::vector<CBindSlot> m_vActiveBinds;
 };
 #endif

@@ -4115,6 +4115,7 @@ void CClient::StopInGameDemo()
 		return;
 	m_ReplaySceneActive = false;
 	m_ReplaySceneCloseRequested = false;
+	m_pReplayScene->EndReplayScene();
 	m_DemoPlayer.Stop();
 }
 
@@ -4169,6 +4170,8 @@ const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageTyp
 	m_ReplaySceneActive = m_DemoPlayer.IsPlaying();
 	if(m_ReplaySceneActive)
 		GameClient()->ClearLiveInputForReplay();
+	else
+		m_pReplayScene->EndReplayScene();
 	return m_ReplaySceneActive ? nullptr : m_DemoPlayer.ErrorMessage();
 }
 
