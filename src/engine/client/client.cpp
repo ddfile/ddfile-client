@@ -4780,7 +4780,14 @@ void CClient::Notify(const char *pTitle, const char *pMessage)
 void CClient::OnWindowResize()
 {
 	TextRender()->OnPreWindowResize();
+	const bool RenderingReplayScene = std::exchange(m_RenderingReplayScene, false);
 	GameClient()->OnWindowResize();
+	if(m_pReplayScene)
+	{
+		m_RenderingReplayScene = true;
+		m_pReplayScene->OnWindowResize();
+	}
+	m_RenderingReplayScene = RenderingReplayScene;
 	m_pEditor->OnWindowResize();
 	TextRender()->OnWindowResize();
 }
