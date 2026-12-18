@@ -834,11 +834,11 @@ void CHud::RenderPlayerState(int ClientId)
 		GameClient()->m_GameInfo, *Collision(), Client()->GameTick(g_Config.m_ClDummy), Client()->GameTickSpeed());
 }
 
-void CHud::RenderPlayerState(const CNetObj_Character &Player, const CNetObj_DDNetCharacter &Extended, const CCharacterCore &Character,
+float CHud::RenderPlayerState(const CNetObj_Character &Player, const CNetObj_DDNetCharacter &Extended, const CCharacterCore &Character,
 	const CGameInfo &Mode, const CCollision &MapCollision, int Tick, int TickSpeed)
 {
 	if(!g_Config.m_ClShowhudDDRace || !Mode.m_HudDDRace)
-		return;
+		return 0.0f;
 	const bool HasDisplayInfo = Extended.m_JumpedTotal != -1;
 	Graphics()->SetColor(1.f, 1.f, 1.f, 1.f);
 	const int InventoryOffset = ((Mode.m_HudHealthArmor && g_Config.m_ClShowhudHealthAmmo ? 24 : 0) +
@@ -1088,6 +1088,7 @@ void CHud::RenderPlayerState(const CNetObj_Character &Player, const CNetObj_DDNe
 		Graphics()->TextureSet(GameClient()->m_HudSkin.m_SpriteHudLiveFrozen);
 		Graphics()->RenderQuadContainerAsSprite(m_HudQuadContainerIndex, m_LiveFrozenOffset, x, y);
 	}
+	return y + 12.0f;
 }
 
 void CHud::RenderNinjaBarPos(const float x, float y, const float Width, const float Height, float Progress, const float Alpha)
@@ -1703,24 +1704,26 @@ void CHud::MapHudScreen()
 	Graphics()->MapScreenToSize(m_Width, m_Height);
 }
 
-void CHud::RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive,
+float CHud::RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive,
 	const CReplayHud &ReplayHud, const CGameInfo &Mode, const CCollision &MapCollision)
 {
 	if(!ShowHud())
-		return;
+		return 0.0f;
 
 	MapHudScreen();
+	float PlayerStateBottom = 0.0f;
 	if(ReplayHud.m_pCharacter && ReplayHud.m_pExtended && Mode.m_HudDDRace && g_Config.m_ClShowhudDDRace)
 	{
 		CCharacterCore Core{};
 		Core.ReadDDNet(ReplayHud.m_pExtended);
-		RenderPlayerState(*ReplayHud.m_pCharacter, *ReplayHud.m_pExtended, Core, Mode, MapCollision, Tick, SERVER_TICK_SPEED);
+		PlayerStateBottom = RenderPlayerState(*ReplayHud.m_pCharacter, *ReplayHud.m_pExtended, Core, Mode, MapCollision, Tick, SERVER_TICK_SPEED);
 	}
 	if(g_Config.m_ClShowhudTimer)
 		RenderGameTimer(GameInfo, Tick, SERVER_TICK_SPEED);
 	RenderMovementInformation(Movement, PositionOnly, SpeedChange);
 	RenderSpectatorHud(ReplayHud.m_SpectatorId, ReplayHud.m_pSpectatorName);
 	RenderLocalTime(ScoreboardActive);
+	return PlayerStateBottom / m_Height;
 }
 
 void CHud::OnRender()
