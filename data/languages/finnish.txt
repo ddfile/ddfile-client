@@ -2690,31 +2690,5 @@ Active: Fire
 Active: Hook
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Kirjaudu sisään
-
-Return
-== Takaisin
-
-Sign in to DDFile to watch player demos.
-== Kirjaudu DDFileen katsoaksesi pelaajien demoja.
-
-Confirm code %s in your browser
-== Vahvista koodi %s selaimessa
-
-Could not start video rendering.
-== Videon renderöintiä ei voitu aloittaa.
-
-No recorded camera data
-== Kameratietoja ei ole tallennettu
-
-[DDFile]
-Viewer
-== Toisto
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Näiden demojen katseluun tarvitaan pääsy projektiin %s DDFilessä.
+https://wiki.ddnet.org/wiki/Mapping
+== 

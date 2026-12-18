@@ -2690,31 +2690,5 @@ Mute
 Unmute emoticons
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Daxil ol
-
-Return
-== Geri
-
-Sign in to DDFile to watch player demos.
-== Oyunçuların demolarına baxmaq üçün DDFile hesabına daxil ol.
-
-Confirm code %s in your browser
-== %s kodunu brauzerdə təsdiqlə
-
-Could not start video rendering.
-== Videonun hazırlanmasına başlamaq mümkün olmadı.
-
-No recorded camera data
-== Kamera məlumatı qeydə alınmayıb
-
-[DDFile]
-Viewer
-== Oynatma
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Bu demoları izləmək üçün DDFile-da %s layihəsinə giriş lazımdır.
+Mute emoticons
+== 

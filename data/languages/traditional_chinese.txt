@@ -2690,31 +2690,5 @@ Interact
 Always predict frozen players
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== 登入
-
-Return
-== 返回
-
-Sign in to DDFile to watch player demos.
-== 登入 DDFile 以觀看玩家錄影。
-
-Confirm code %s in your browser
-== 在瀏覽器中確認代碼 %s
-
-Could not start video rendering.
-== 無法開始算繪影片。
-
-No recorded camera data
-== 錄影中沒有自動鏡頭資料
-
-[DDFile]
-Viewer
-== 重播
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== 觀看這些錄影需要 DDFile 上的 %s 權限。
+No country flags match your filter criteria
+== 

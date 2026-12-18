@@ -25,45 +25,13 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 {
 	GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
 
-	constexpr float TitleSize = 33.0f;
-	const float TitleY = 83.0f;
-	constexpr float LogoWidth = 87.0f;
-	constexpr float LogoGap = 12.0f;
-	// The play glyph is the dot of the dotless i in the wordmark.
-	constexpr const char *pWordmark = "File V\u0131ewer";
-	const float PrefixWidth = TextRender()->TextWidth(TitleSize, "DD");
-	const float TitleWidth = PrefixWidth + TextRender()->TextWidth(TitleSize, pWordmark);
-	const float LogoX = MainView.x + (MainView.w - LogoWidth - LogoGap - TitleWidth) * 0.5f;
-	const float TextX = LogoX + LogoWidth + LogoGap;
-
+	// render logo
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
 	Graphics()->QuadsBegin();
 	Graphics()->SetColor(1, 1, 1, 1);
-	// Crop the transparent padding around the mascot.
-	Graphics()->QuadsSetSubset(0.15f, 0.18f, 0.83f, 0.81f);
-	IGraphics::CQuadItem QuadItem(LogoX, 71.0f, LogoWidth, LogoWidth * 0.63f / 0.68f);
+	IGraphics::CQuadItem QuadItem(MainView.w / 2 - 170, 60, 360, 103);
 	Graphics()->QuadsDrawTL(&QuadItem, 1);
 	Graphics()->QuadsEnd();
-
-	TextRender()->TextColor(1.0f, 0.63f, 0.25f, 1.0f);
-	TextRender()->Text(TextX, TitleY, TitleSize, "DD", -1.0f);
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
-	TextRender()->Text(TextX + PrefixWidth, TitleY, TitleSize, pWordmark, -1.0f);
-
-	constexpr float DotSize = 7.5f;
-	const float DotX = TextX + PrefixWidth + TextRender()->TextWidth(TitleSize, "File V\u0131") - TextRender()->TextWidth(TitleSize, "\u0131") * 0.5f;
-	const CUIRect Dot{DotX - DotSize * 0.5f, TitleY + TitleSize * 0.21f - DotSize * 0.5f, DotSize, DotSize};
-	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
-	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE | ETextRenderFlags::TEXT_RENDER_FLAG_EXTRA_OUTLINE);
-	Ui()->DoLabel(&Dot, FontIcon::PLAY, DotSize, TEXTALIGN_MC);
-	TextRender()->SetRenderFlags(0);
-	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
-
-	char aBaseVersion[128];
-	str_format(aBaseVersion, sizeof(aBaseVersion), "%s %s", Localize("Based on TClient"), TCLIENT_VERSION);
-	TextRender()->TextColor(0.89f, 0.90f, 0.93f, 1.0f);
-	TextRender()->Text(TextX, 120.0f, 13.0f, aBaseVersion, -1.0f);
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
 
 	const float Rounding = 10.0f;
 	const float VMargin = MainView.w / 2 - 190.0f;
@@ -179,40 +147,22 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		NewPage = g_Config.m_UiPage >= CMenus::PAGE_INTERNET && g_Config.m_UiPage <= CMenus::PAGE_FAVORITE_COMMUNITY_5 ? g_Config.m_UiPage : CMenus::PAGE_INTERNET;
 	}
 
-	CUIRect ConsoleButton;
-	MainView.HSplitBottom(45.0f, nullptr, &ConsoleButton);
-	ConsoleButton.VSplitRight(40.0f, &ConsoleButton, nullptr);
-	ConsoleButton.HSplitTop(20.0f, &ConsoleButton, nullptr);
+	// render version
+	CUIRect CurVersion, ConsoleButton;
+	MainView.HSplitBottom(45.0f, nullptr, &CurVersion);
+	CurVersion.VSplitRight(40.0f, &CurVersion, nullptr);
+	CurVersion.HSplitTop(20.0f, &ConsoleButton, &CurVersion);
+	CurVersion.HSplitTop(5.0f, nullptr, &CurVersion);
 	ConsoleButton.VSplitRight(40.0f, nullptr, &ConsoleButton);
+	Ui()->DoLabel(&CurVersion, GAME_RELEASE_VERSION, 14.0f, TEXTALIGN_MR);
 
 	CUIRect TClientVersion;
 	MainView.HSplitTop(15.0f, &TClientVersion, &MainView);
 	TClientVersion.VSplitRight(40.0f, &TClientVersion, nullptr);
 	char aTBuf[64];
-	str_format(aTBuf, sizeof(aTBuf), "v%s", CLIENT_RELEASE_VERSION);
+	str_format(aTBuf, sizeof(aTBuf), CLIENT_NAME " %s", CLIENT_RELEASE_VERSION);
 	Ui()->DoLabel(&TClientVersion, aTBuf, 14.0f, TEXTALIGN_MR);
-#if defined(CONF_FAMILY_WINDOWS)
-	using EUpdate = CDDFileUpdate::EState;
-	m_DDFileUpdate.Tick(*Http());
-	const EUpdate UpdateState = m_DDFileUpdate.State();
-	CUIRect UpdateStatus;
-	MainView.HSplitTop(15.0f, &UpdateStatus, &MainView);
-	UpdateStatus.VSplitRight(40.0f, &UpdateStatus, nullptr);
-	char aUpdateStatus[96] = "";
-	if(UpdateState == EUpdate::CURRENT)
-		str_copy(aUpdateStatus, TCLocalize("(On Latest)"));
-	else if(UpdateState == EUpdate::CHECKING)
-		str_copy(aUpdateStatus, TCLocalize("(Fetching Update Info)"));
-	if(aUpdateStatus[0])
-	{
-		TextRender()->TextColor(0.87f, 0.87f, 0.89f, 1.0f);
-		Ui()->DoLabel(&UpdateStatus, aUpdateStatus, 14.0f, TEXTALIGN_MR);
-		TextRender()->TextColor(TextRender()->DefaultTextColor());
-	}
-	if(Ui()->MouseHovered(&TClientVersion))
-		Ui()->SetHotItem(&m_DDFileUpdate);
-	GameClient()->m_Tooltips.DoToolTip(&m_DDFileUpdate, &TClientVersion, m_DDFileUpdate.BuildInfo());
-#elif defined(CONF_AUTOUPDATE)
+#if defined(CONF_AUTOUPDATE)
 	CUIRect UpdateToDateText;
 	MainView.HSplitTop(15.0f, &UpdateToDateText, nullptr);
 	UpdateToDateText.VSplitRight(40.0f, &UpdateToDateText, nullptr);
@@ -238,57 +188,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	CUIRect VersionUpdate;
 	MainView.HSplitBottom(20.0f, nullptr, &VersionUpdate);
 	VersionUpdate.VMargin(VMargin, &VersionUpdate);
-#if defined(CONF_FAMILY_WINDOWS)
-	CUIRect UpdateButton;
-	VersionUpdate.VSplitRight(153.0f, &VersionUpdate, &UpdateButton);
-	static CButtonContainer s_DDFileUpdateButton;
-	auto UpdateAction = [&](const char *pLabel) {
-		return GameClient()->m_Menus.DoButton_Menu(&s_DDFileUpdateButton, pLabel, 0, &UpdateButton, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 5.0f, 0.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f));
-	};
-	char aNotice[192] = "";
-	if(UpdateState == EUpdate::AVAILABLE)
-	{
-		str_format(aNotice, sizeof(aNotice), Localize("Update %s available"), m_DDFileUpdate.Version().c_str());
-		if(UpdateAction(Localize("Update now")))
-			m_DDFileUpdate.Start(*Http());
-	}
-	else if(UpdateState == EUpdate::READY)
-	{
-		str_copy(aNotice, Localize("Update ready"));
-		if(!Client()->EditorHasUnsavedData() && Client()->State() == IClient::STATE_OFFLINE)
-		{
-			if(UpdateAction(Localize("Restart")) && m_DDFileUpdate.PrepareRestart())
-				Client()->Restart();
-		}
-		else
-			Ui()->DoLabel(&UpdateButton, Localize("Restart when ready"), 11.0f, TEXTALIGN_MR);
-	}
-	else if(UpdateState == EUpdate::DOWNLOADING)
-	{
-		str_copy(aNotice, Localize("Downloading update…"));
-		Ui()->RenderProgressBar(UpdateButton, m_DDFileUpdate.Progress() / 100.0f);
-	}
-	else if(UpdateState == EUpdate::STAGING)
-		str_copy(aNotice, Localize("Preparing update…"));
-	else if(UpdateState == EUpdate::FAILED)
-	{
-		str_copy(aNotice, Localize("Update failed"));
-		if(UpdateAction(Localize("Check for updates")))
-			m_DDFileUpdate.Retry(*Http());
-	}
-#if defined(DDFILE_UPDATE_FEED)
-	else if(UpdateState == EUpdate::UNAVAILABLE && UpdateAction(Localize("Check for updates")))
-		m_DDFileUpdate.Retry(*Http());
-#endif
-	if(aNotice[0])
-	{
-		const auto OldColor = TextRender()->GetTextColor();
-		if(UpdateState == EUpdate::AVAILABLE || UpdateState == EUpdate::FAILED)
-			TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
-		Ui()->DoLabel(&VersionUpdate, aNotice, 14.0f, TEXTALIGN_ML);
-		TextRender()->TextColor(OldColor);
-	}
-#elif defined(CONF_AUTOUPDATE)
+#if defined(CONF_AUTOUPDATE)
 	CUIRect UpdateButton;
 	VersionUpdate.VSplitRight(100.0f, &VersionUpdate, &UpdateButton);
 	VersionUpdate.VSplitRight(10.0f, &VersionUpdate, nullptr);

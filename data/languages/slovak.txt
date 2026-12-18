@@ -2690,31 +2690,5 @@ Mute
 Unmute emoticons
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Prihlásiť sa
-
-Return
-== Späť
-
-Sign in to DDFile to watch player demos.
-== Prihláste sa do DDFile, aby ste mohli pozerať demá hráčov.
-
-Confirm code %s in your browser
-== Potvrďte kód %s v prehliadači
-
-Could not start video rendering.
-== Nepodarilo sa spustiť vykresľovanie videa.
-
-No recorded camera data
-== Nie sú zaznamenané údaje kamery
-
-[DDFile]
-Viewer
-== Prehrávač
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Tieto demá vyžadujú prístup k projektu %s na DDFile.
+Mute emoticons
+== 

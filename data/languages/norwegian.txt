@@ -1381,7 +1381,7 @@ Waiting for local server to start…
 == 
 
 Cancel
-== Avbryt
+== 
 
 Error checking player name
 == 
@@ -1596,7 +1596,7 @@ Cut length
 == 
 
 Render cut to video
-== Gjengi klippet som video
+== 
 
 Please use a different filename
 == 
@@ -2690,31 +2690,5 @@ Active: Hook
 Moved ingame
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Logg inn
-
-Return
-== Tilbake
-
-Sign in to DDFile to watch player demos.
-== Logg inn på DDFile for å se spillernes demoer.
-
-Confirm code %s in your browser
-== Bekreft koden %s i nettleseren
-
-Could not start video rendering.
-== Kunne ikke starte videogjengivelsen.
-
-No recorded camera data
-== Ingen lagrede kameradata
-
-[DDFile]
-Viewer
-== Avspilling
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Disse demoene krever tilgang til %s på DDFile.
+https://wiki.ddnet.org/wiki/Mapping
+== 

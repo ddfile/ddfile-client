@@ -64,14 +64,11 @@ else()
   message(FATAL_ERROR "Couldn't parse TClient version from src/game/version.h")
 endif()
 
-file(STRINGS src/game/version.h DDFILE_CLIENT_VERSION_LINE
-  LIMIT_COUNT 1
-  REGEX "^#define CLIENT_RELEASE_VERSION "
-)
-if(NOT DDFILE_CLIENT_VERSION_LINE MATCHES "([0-9]+)\\.([0-9]+)\\.([0-9]+)")
-  message(FATAL_ERROR "Couldn't parse DDFile Client version from src/game/version.h")
+if(TCLIENT_VERSION_PATCH STREQUAL "0")
+  project(TClient VERSION ${TCLIENT_VERSION_MAJOR}.${TCLIENT_VERSION_MINOR})
+else()
+  project(TClient VERSION ${TCLIENT_VERSION_MAJOR}.${TCLIENT_VERSION_MINOR}.${TCLIENT_VERSION_PATCH})
 endif()
-project(DDFile-Client VERSION ${CMAKE_MATCH_0})
 
 file(APPEND "${DATA_VERSION_FILE}" "TClient ${TCLIENT_VERSION_MAJOR}.${TCLIENT_VERSION_MINOR}.${TCLIENT_VERSION_PATCH}\n")
 
@@ -236,11 +233,7 @@ if(NOT "${CMAKE_CURRENT_BINARY_DIR}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
 set(SERVER_EXECUTABLE DDNet-Server CACHE STRING "Name of the built server executable")
-if(TARGET_OS STREQUAL "windows")
-  set(CLIENT_EXECUTABLE DDNet CACHE STRING "Name of the built client executable")
-else()
-  set(CLIENT_EXECUTABLE DDFile-Client CACHE STRING "Name of the built client executable")
-endif()
+set(CLIENT_EXECUTABLE DDNet CACHE STRING "Name of the build client executable")
 set(IOS_BUNDLE_IDENTIFIER "org.ddnet.client" CACHE STRING "iOS bundle identifier")
 
 ########################################################################
@@ -1661,7 +1654,6 @@ set(EXPECTED_DATA
   countryflags/ZW.png
   countryflags/default.png
   countryflags/index.txt
-  ddfile/gui_tee.png
   deadtee.png
   debug_font.png
   editor/audio_source.png
@@ -2727,8 +2719,6 @@ if(CLIENT)
     checksum.h
     client.cpp
     client.h
-    ddfile_update.cpp
-    ddfile_update.h
     demoedit.cpp
     demoedit.h
     discord.cpp
@@ -2794,6 +2784,8 @@ if(CLIENT)
     components/console.cpp
     components/console.h
     components/controls.cpp
+    components/ddfile_viewer.cpp
+    components/ddfile_viewer.h
     components/controls.h
     components/countryflags.cpp
     components/countryflags.h
@@ -2829,8 +2821,6 @@ if(CLIENT)
     components/mapimages.h
     components/maplayers.cpp
     components/maplayers.h
-    components/ddfile_viewer.cpp
-    components/ddfile_viewer.h
     components/mapsounds.cpp
     components/mapsounds.h
     components/menu_background.cpp
@@ -2927,10 +2917,10 @@ if(CLIENT)
     components/tooltips.h
     components/touch_controls.cpp
     components/touch_controls.h
-    components/viewer/official_catalog.cpp
-    components/viewer/official_catalog.h
     components/voting.cpp
     components/voting.h
+    components/viewer/official_catalog.cpp
+    components/viewer/official_catalog.h
     gameclient.cpp
     gameclient.h
     laser_data.cpp
@@ -3134,10 +3124,7 @@ if(CLIENT)
 
   if(TARGET_OS STREQUAL "windows")
     set(VERSION_EXECUTABLE "${CLIENT_EXECUTABLE}")
-    set(VERSION_PRODUCT "DDFile-Client")
-    set(VERSION_COMPANY "DDFile")
-    set(VERSION_RESOURCE_NUMBER "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0")
-    set(VERSION_RESOURCE_STRING "${PROJECT_VERSION}")
+    set(VERSION_COMPANY "${CLIENT_EXECUTABLE} Team")
     configure_file("other/versioninfo/versioninfo.rc.in" "client.versioninfo.rc")
     configure_file("other/manifest/client.manifest.in" "client.manifest")
     set(CLIENT_ICON "other/icons/DDNet.rc")
@@ -3206,10 +3193,6 @@ if(CLIENT)
       PROPERTY OUTPUT_NAME ${CLIENT_EXECUTABLE}
   )
   target_link_libraries(game-client ${LIBS_CLIENT})
-  set(DDFILE_UPDATE_FEED "" CACHE STRING "HTTPS base URL for the signed DDFile release feed")
-  if(DDFILE_UPDATE_FEED)
-    target_compile_definitions(game-client PRIVATE DDFILE_UPDATE_FEED="${DDFILE_UPDATE_FEED}")
-  endif()
   if(TARGET_OS STREQUAL "windows")
     target_link_libraries(game-client crypt32)
   endif()
@@ -3399,10 +3382,7 @@ if(SERVER)
   set(SERVER_SRC ${ENGINE_SERVER_WITHOUT_MAIN} ${GAME_SERVER} ${GAME_GENERATED_SERVER})
   if(TARGET_OS STREQUAL "windows")
     set(VERSION_EXECUTABLE "${SERVER_EXECUTABLE}")
-    set(VERSION_PRODUCT "${SERVER_EXECUTABLE}")
     set(VERSION_COMPANY "${CLIENT_EXECUTABLE} Team")
-    set(VERSION_RESOURCE_NUMBER "${VERSION_MAJOR},${VERSION_MINOR},${VERSION_PATCH},0")
-    set(VERSION_RESOURCE_STRING "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}")
     configure_file("other/versioninfo/versioninfo.rc.in" "server.versioninfo.rc")
     set(SERVER_ICON "other/icons/DDNet-Server.rc")
     set(SERVER_VERSIONINFO "${CMAKE_CURRENT_BINARY_DIR}/server.versioninfo.rc")
@@ -3985,11 +3965,9 @@ endif()
 list(APPEND CPACK_DIRS ${COPY_DIRS})
 set(CPACK_FILES
   license.txt
+  steam_appid.txt
   ${COPY_FILES}
 )
-if(STEAM)
-  list(APPEND CPACK_FILES steam_appid.txt)
-endif()
 if(NOT TARGET_OS STREQUAL "emscripten")
   list(APPEND CPACK_FILES storage.cfg)
 endif()
@@ -3999,10 +3977,10 @@ set(CPACK_GEN_FILES
 )
 
 if(TARGET_OS STREQUAL "windows")
-  list(APPEND CPACK_FILES other/config_directory.bat)
   if(VULKAN AND VULKAN_BUNDLED)
     list(APPEND CPACK_FILES ddnet-libs/vulkan/VulkanRT-License.txt)
   endif()
+  list(APPEND CPACK_FILES other/config_directory.bat)
 elseif(NOT TARGET_OS STREQUAL "emscripten")
   list(APPEND CPACK_FILES other/config_directory.sh)
 endif()

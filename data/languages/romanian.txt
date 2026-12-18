@@ -2690,31 +2690,5 @@ Mute
 Unmute emoticons
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Autentificare
-
-Return
-== Înapoi
-
-Sign in to DDFile to watch player demos.
-== Autentifică-te în DDFile pentru a vedea înregistrările jucătorilor.
-
-Confirm code %s in your browser
-== Confirmă codul %s în browser
-
-Could not start video rendering.
-== Nu s-a putut porni randarea videoclipului.
-
-No recorded camera data
-== Nu există date de cameră înregistrate
-
-[DDFile]
-Viewer
-== Redare
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Aceste înregistrări necesită acces la proiectul %s pe DDFile.
+Mute emoticons
+== 

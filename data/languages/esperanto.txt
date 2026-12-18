@@ -2001,7 +2001,7 @@ Cut length
 == 
 
 Render cut to video
-== Konverti la eltranĉaĵon al video
+== 
 
 All combined
 == 
@@ -2690,31 +2690,5 @@ FPM
 Spree
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Ensaluti
-
-Return
-== Reiri
-
-Sign in to DDFile to watch player demos.
-== Ensalutu en DDFile por spekti demonstraĵojn de ludantoj.
-
-Confirm code %s in your browser
-== Konfirmu la kodon %s en via retumilo
-
-Could not start video rendering.
-== Ne eblis komenci la videokreadon.
-
-No recorded camera data
-== Neniuj registritaj kameraaj datumoj
-
-[DDFile]
-Viewer
-== Ludilo
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Por spekti ĉi tiujn demonstraĵojn necesas aliro al %s ĉe DDFile.
+Best
+== 

@@ -1435,7 +1435,7 @@ Waiting for local server to start…
 == 
 
 Cancel
-== キャンセル
+== 
 
 Error checking player name
 == 
@@ -1647,7 +1647,7 @@ Cut length
 == 
 
 Render cut to video
-== 切り抜きを動画に書き出す
+== 
 
 Please use a different filename
 == 
@@ -2690,31 +2690,5 @@ Active: Hook
 Moved ingame
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== ログイン
-
-Return
-== 戻る
-
-Sign in to DDFile to watch player demos.
-== プレイヤーのデモを見るには DDFile にログインしてください。
-
-Confirm code %s in your browser
-== ブラウザーでコード %s を確認してください
-
-Could not start video rendering.
-== 動画の書き出しを開始できませんでした。
-
-No recorded camera data
-== カメラの記録データがありません
-
-[DDFile]
-Viewer
-== 再生
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== これらのデモを再生するには DDFile の %s へのアクセス権が必要です。
+https://wiki.ddnet.org/wiki/Mapping
+== 

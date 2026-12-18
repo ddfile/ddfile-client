@@ -1729,7 +1729,7 @@ Cut length
 == 
 
 Render cut to video
-== Converti il ritaglio in video
+== 
 
 Please use a different filename
 == 
@@ -2690,31 +2690,5 @@ Active: Fire
 Active: Hook
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Accedi
-
-Return
-== Indietro
-
-Sign in to DDFile to watch player demos.
-== Accedi a DDFile per guardare le demo dei giocatori.
-
-Confirm code %s in your browser
-== Conferma il codice %s nel browser
-
-Could not start video rendering.
-== Impossibile avviare la creazione del video.
-
-No recorded camera data
-== La demo non contiene dati della telecamera
-
-[DDFile]
-Viewer
-== Riproduzione
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Queste demo richiedono l’accesso a %s su DDFile.
+https://wiki.ddnet.org/wiki/Mapping
+== 

@@ -2690,31 +2690,5 @@ Mute
 Unmute emoticons
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Log ind
-
-Return
-== Tilbage
-
-Sign in to DDFile to watch player demos.
-== Log ind på DDFile for at se spillernes demoer.
-
-Confirm code %s in your browser
-== Bekræft koden %s i din browser
-
-Could not start video rendering.
-== Kunne ikke starte videogengivelsen.
-
-No recorded camera data
-== Ingen optagede kameradata
-
-[DDFile]
-Viewer
-== Afspiller
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Disse demoer kræver adgang til %s på DDFile.
+Mute emoticons
+== 

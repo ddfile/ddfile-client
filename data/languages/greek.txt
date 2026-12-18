@@ -939,7 +939,7 @@ Waiting for local server to start…
 == 
 
 Cancel
-== Ακύρωση
+== 
 
 Error checking player name
 == 
@@ -1187,7 +1187,7 @@ Remove chat
 == 
 
 Render cut to video
-== Μετατροπή αποσπάσματος σε βίντεο
+== 
 
 Please use a different filename
 == 
@@ -2690,31 +2690,5 @@ Active: Hook
 Moved ingame
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Σύνδεση
-
-Return
-== Επιστροφή
-
-Sign in to DDFile to watch player demos.
-== Συνδεθείτε στο DDFile για να δείτε τις επαναλήψεις των παικτών.
-
-Confirm code %s in your browser
-== Επιβεβαιώστε τον κωδικό %s στο πρόγραμμα περιήγησης
-
-Could not start video rendering.
-== Δεν ήταν δυνατή η έναρξη της δημιουργίας βίντεο.
-
-No recorded camera data
-== Δεν υπάρχουν καταγεγραμμένα δεδομένα κάμερας
-
-[DDFile]
-Viewer
-== Αναπαραγωγή
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Αυτές οι επαναλήψεις απαιτούν πρόσβαση στο %s στο DDFile.
+https://wiki.ddnet.org/wiki/Mapping
+== 

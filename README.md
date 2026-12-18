@@ -1,46 +1,29 @@
-# DDFile Viewer
+## Viewer preview
 
-DDFile Viewer is an experimental in-game Viewer available in builds based on DDNet, TClient and BestClient. It gives players a way to test the Viewer and helps prepare it for integration into DDNet-based clients.
+This branch adds in-game replay Viewer to the stock client below. Press **Esc → Viewer** while connected to a compatible map. Use a fresh folder to extract a Windows ZIP from GitHub Releases. The client uses the existing game profile and remembers DDFile access when enabled.
 
-The Viewer opens recordings for your current map while you stay connected. It looks for the section near your tee or the player you are spectating. When you change recordings, it looks near the tee in the replay and keeps your pause state and playback speed.
+[![DDraceNetwork](docs/assets/TClient_Logo_Horizontal.svg)](https://tclient.app) 
 
-## Install the Windows preview
+[![Build status](https://github.com/TaterClient/TClient/workflows/Build/badge.svg)](https://github.com/TaterClient/TClient/actions/workflows/build.yml)
 
-1. Open [DDFile Viewer 0.1.30 Preview](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.30) and pick the Windows ZIP based on DDNet, TClient or BestClient under Assets.
-2. Extract each build into its own folder and launch `DDNet.exe`. Each build uses its own signed update channel.
-3. On a server, press **Esc** and select the **▶ Viewer** icon next to the editor. Select **×** in the player to return to the game. **Esc** toggles the playback controls.
+### Taters custom ddnet client with some modifications
 
-The bottom bar remembers your choice of **DDNet** or **DDFile**. DDNet shows public server replays. Click the demo name to cycle through the recordings in its category. The counter shows the current recording and the number available. Click Rank or TeamRank to switch categories. DDFile shows player demos from the shared archive. To watch them, sign in to DDFile in your browser, check the matching code, and approve playback. Your account needs the role for the server’s project. On Windows, select **Remember on this PC** when you approve playback. Viewer renews access automatically on subsequent launches. To revoke remembered access, use [Manage Viewer access](https://ddfile.tw/viewer-connect?devices=1).
+Not guaranteed to be bug free, but I will try to fix them.
 
-If your account has no Viewer access, a public DDNet recording opens when available. Replays use the map version stored in the recording. When the section around your position has changed or no nearby frame can be found, playback starts from the beginning. Mark a cut with the controls after the speed indicator. Demo cuts can be exported to the `demos` folder.
+If ddnet devs are reading this and want to steal my changes please feel free.
 
-The client uses `%APPDATA%\DDNet`, or an existing `%APPDATA%\Teeworlds` folder when there is no DDNet folder. A custom `storage.cfg` can select a different location. Settings from the old `DDFile-Client` profile can fill in missing config files. Viewer preferences and temporary recordings are kept in the `ddfile-viewer` subfolder.
+Thanks to tela for the logo design, and solly for svg <3
 
-## Install on Android
+### Links
 
-Download the Android ARM64 APK from [DDFile Viewer 0.1.30 Preview](https://github.com/ddfile/ddfile-client/releases/tag/v0.1.30) and install it. The app appears as **DDNet** in the Android launcher. To keep access to DDFile player demos after restarting, select **Remember on this device** when you approve playback in your browser.
+[Discord](https://discord.gg/BgPSapKRkZ)
+[Website](https://tclient.app)
 
-## Windows updates
+### Installation
 
-Download the ZIP for your build from [GitHub Releases](https://github.com/ddfile/ddfile-client/releases). Extract the release and launch it with your existing DDNet profile.
-
-Test installations with access to the signed preview feed check for updates at startup. Select **Update now**, then **Restart** when a build is available. Continue launching from the original executable so it can start the installed update.
-
-## Build from source
-
-Clone with submodules and follow the [DDNet build guide](https://github.com/ddnet/ddnet?tab=readme-ov-file#cloning). The preview builds the client with these CMake options.
-
-```sh
-cmake -S . -B build -DSERVER=OFF -DTOOLS=OFF -DSTEAM=OFF -DAUTOUPDATE=OFF -DINFORM_UPDATE=OFF -DVIDEORECORDER=OFF -DVULKAN=ON
-cmake --build build --config Release --target game-client
-cpack --config build/CPackConfig.cmake -C Release -G ZIP
-```
-
-Windows release builds enable Vulkan. Make `glslangValidator` and `spirv-opt` available from the Vulkan SDK or the build environment.
-
-## Credits
-
-Based on [TClient 10.9.0](https://github.com/TaterClient/TClient/tree/V10.9.0), which builds on [DDNet](https://github.com/ddnet/ddnet) and Teeworlds. See [license.txt](license.txt) for the software and asset notices. The remaining notes describe inherited TClient features.
+* Download the latest [release](https://github.com/sjrc6/TaterClient-ddnet/releases)
+* Download a [nightly (dev/unstable) build](https://github.com/sjrc6/TaterClient-ddnet/actions/workflows/fast-build.yml?query=branch%3Amaster)
+* [Clone](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) this repo and build using the [guide from DDNet](https://github.com/ddnet/ddnet?tab=readme-ov-file#cloning)
 
 ### Translation
 

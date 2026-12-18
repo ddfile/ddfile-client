@@ -2690,31 +2690,5 @@ Interact
 Always predict frozen players
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Oturum aç
-
-Return
-== Geri dön
-
-Sign in to DDFile to watch player demos.
-== Oyuncuların demolarını izlemek için DDFile'da oturum aç.
-
-Confirm code %s in your browser
-== %s kodunu tarayıcında doğrula
-
-Could not start video rendering.
-== Video oluşturma başlatılamadı.
-
-No recorded camera data
-== Kaydedilmiş kamera verisi yok
-
-[DDFile]
-Viewer
-== Oynatıcı
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Bu demoları izlemek için DDFile'da %s erişimi gerekiyor.
+No country flags match your filter criteria
+== 

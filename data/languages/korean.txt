@@ -2690,31 +2690,5 @@ Interact
 Always predict frozen players
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== 로그인
-
-Return
-== 돌아가기
-
-Sign in to DDFile to watch player demos.
-== 플레이어 데모를 보려면 DDFile에 로그인하세요.
-
-Confirm code %s in your browser
-== 브라우저에서 코드 %s 확인
-
-Could not start video rendering.
-== 영상 렌더링을 시작하지 못했습니다.
-
-No recorded camera data
-== 기록된 카메라 데이터 없음
-
-[DDFile]
-Viewer
-== 재생
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== 이 데모를 보려면 DDFile에서 %s 접근 권한이 필요합니다.
+No country flags match your filter criteria
+== 

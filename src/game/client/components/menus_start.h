@@ -3,8 +3,6 @@
 #ifndef GAME_CLIENT_COMPONENTS_MENUS_START_H
 #define GAME_CLIENT_COMPONENTS_MENUS_START_H
 
-#include <engine/client/ddfile_update.h>
-
 #include <game/client/component.h>
 #include <game/client/ui_rect.h>
 
@@ -14,11 +12,6 @@ public:
 	void RenderStartMenu(CUIRect MainView);
 
 private:
-#if defined(CONF_FAMILY_WINDOWS)
-#if defined(CONF_FAMILY_WINDOWS)
-	CDDFileUpdate m_DDFileUpdate;
-#endif
-#endif
 	bool CheckHotKey(int Key) const;
 };
 

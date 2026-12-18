@@ -933,7 +933,7 @@ Waiting for local server to start…
 == 
 
 Cancel
-== Отказ
+== 
 
 Error checking player name
 == 
@@ -1181,7 +1181,7 @@ Remove chat
 == 
 
 Render cut to video
-== Преобразуване на откъса във видео
+== 
 
 Please use a different filename
 == 
@@ -2690,31 +2690,5 @@ Active: Hook
 Moved ingame
 == 
 
-# DDFile Viewer controls
-
-Sign in
-== Вход
-
-Return
-== Назад
-
-Sign in to DDFile to watch player demos.
-== Влезте в DDFile, за да гледате записи на играчи.
-
-Confirm code %s in your browser
-== Потвърдете кода %s в браузъра
-
-Could not start video rendering.
-== Обработката на видеото не можа да започне.
-
-No recorded camera data
-== Няма записани данни за камерата
-
-[DDFile]
-Viewer
-== Преглед
-
-# DDFile Viewer controls
-
-These demos require %s access on DDFile.
-== Тези записи изискват достъп до %s в DDFile.
+https://wiki.ddnet.org/wiki/Mapping
+== 
