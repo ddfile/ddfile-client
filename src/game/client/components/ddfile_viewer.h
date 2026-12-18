@@ -150,7 +150,10 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	bool m_MenuHasDDFile = false;
 	bool m_MenuHasOfficial = false;
 	class CUnpackDemoJob;
+	class CIndexDemoJob;
 	std::shared_ptr<CUnpackDemoJob> m_pUnpackJob;
+	std::shared_ptr<CIndexDemoJob> m_pIndexJob;
+	std::shared_ptr<const CDemoPlayer::CFileIndex> m_pPreparedIndex;
 	CArchiveSelection m_Archive;
 	std::optional<CArchiveSelection> m_ArchiveBehindPicker;
 	std::shared_ptr<IHttpRequest> m_pLoginRequest;
@@ -169,7 +172,6 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int m_SliceEnd = -1;
 	bool m_ArchiveOpen = false;
 	bool m_ArchivePickerOpen = false;
-	bool m_WaitingInMenu = false;
 	bool m_ControlsVisible = true;
 	int m_Mentions = 0;
 	bool m_DDNetHasNoReplay = false;
@@ -180,7 +182,6 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	bool m_DDFileAvailable = false;
 	bool m_OfficialDownload = false;
 	bool m_AutoCamera = true;
-	int64_t m_OpeningSince = 0;
 	const char *m_pArchiveError = nullptr;
 	const char *m_pServerProject = "auto";
 	const char *m_pArchiveProject = nullptr;
@@ -191,6 +192,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		std::string m_Url;
 		std::string m_Path;
 		std::string m_Etag;
+		std::shared_ptr<const CDemoPlayer::CFileIndex> m_pIndex;
 	};
 	// Two completed recordings (at most 128 MiB each), plus the in-flight download.
 	static constexpr size_t MAX_CACHED_DEMOS = 2;
@@ -322,6 +324,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	float RenderReplayHud(const CGameInfo &Mode);
 	void RenderReplayCursor();
 	void RenderPlaybackUi(float PlayerStateBottom);
+	void CancelOpening();
 	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override;
 	void OnDemoPlayerRepeatedSnapshot(void *pData, int Size, int Tick) override;
 	void OnDemoPlayerMessage(void *pData, int Size) override;
@@ -339,10 +342,9 @@ public:
 	CDDFileViewer();
 	~CDDFileViewer() override;
 	int Sizeof() const override { return sizeof(*this); }
-	bool Active() const { return PlaybackVisible() || (m_ArchiveOpen && m_ArchivePickerOpen && !ArchiveLoading()); }
+	bool Active() const { return PlaybackVisible() || m_ArchiveOpen; }
 	bool PlaybackVisible() const { return m_pPlayer != nullptr; }
-	bool Opening() const { return (m_ArchiveOpen || m_pPendingPlayer) && !Active(); }
-	bool ShowOpeningIndicator() const;
+	bool Opening() const { return m_ArchiveOpen && ArchiveLoading(); }
 	bool ShowViewerButton() const;
 	bool ControlsVisible() const { return m_ControlsVisible; }
 	bool ReplaySelectorOpen() const { return m_ReplaySelectorBind != EMPTY_BIND_SLOT; }

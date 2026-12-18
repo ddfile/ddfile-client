@@ -29,7 +29,7 @@ bool CBinds::CBindsSpecial::OnInput(const IInput::CEvent &Event)
 		(Event.m_Key != KEY_F5 || !GameClient()->m_Menus.IsActive()))
 	{
 		const auto &Viewer = GameClient()->m_DDFileViewer;
-		if(Viewer.Active() || Viewer.Opening())
+		if(Viewer.Active())
 		{
 			// Releases still reach the normal binds through the input stack.
 			if(!(Event.m_Flags & IInput::FLAG_PRESS) || (Event.m_Flags & IInput::FLAG_REPEAT))

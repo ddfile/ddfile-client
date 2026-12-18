@@ -11,6 +11,7 @@
 #include <base/time.h>
 
 #include <engine/shared/config.h>
+#include <engine/shared/jobs.h>
 #include <engine/storage.h>
 
 #if defined(CONF_VIDEORECORDER)
@@ -548,7 +549,7 @@ CDemoPlayer::EReadChunkHeaderResult CDemoPlayer::ReadChunkHeader(int *pType, int
 	return CHUNKHEADER_SUCCESS;
 }
 
-CDemoPlayer::EScanFileResult CDemoPlayer::ScanFile()
+CDemoPlayer::EScanFileResult CDemoPlayer::ScanFile(const IJob *pJob)
 {
 	const int64_t StartPos = io_tell(m_File);
 	if(StartPos < 0)
@@ -584,6 +585,8 @@ CDemoPlayer::EScanFileResult CDemoPlayer::ScanFile()
 
 	while(true)
 	{
+		if(pJob && pJob->State() == IJob::STATE_ABORTED)
+			return EScanFileResult::ERROR_UNRECOVERABLE;
 		const int64_t CurrentPos = io_tell(m_File);
 		if(CurrentPos < 0)
 		{
@@ -776,7 +779,7 @@ void CDemoPlayer::Unpause()
 #endif
 }
 
-int CDemoPlayer::Load(IStorage *pStorage, const char *pFilename, int StorageType)
+int CDemoPlayer::Load(IStorage *pStorage, const char *pFilename, int StorageType, const CFileIndex *pIndex, const IJob *pJob)
 {
 	dbg_assert(m_File == nullptr, "Demo player already playing");
 
@@ -811,8 +814,38 @@ int CDemoPlayer::Load(IStorage *pStorage, const char *pFilename, int StorageType
 		return -1;
 	}
 
-	// Scan the file for interesting points
-	if(ScanFile() == EScanFileResult::ERROR_UNRECOVERABLE)
+	// Downloaded recordings have a fixed identity for the lifetime of the cache.
+	m_IndexedSize = m_IndexedModified = m_IndexedChunkOffset = -1;
+	if(pIndex || pJob)
+	{
+		char aPath[IO_MAX_PATH_LENGTH];
+		time_t Created, Modified;
+		pStorage->GetCompletePath(StorageType, pFilename, aPath, sizeof(aPath));
+		const int64_t ChunkOffset = io_tell(m_File);
+		const int64_t Size = io_length(m_File);
+		if(ChunkOffset < 0 || Size <= ChunkOffset || io_seek(m_File, ChunkOffset, EIoSeekOrigin::START) != 0 ||
+			fs_file_time(aPath, &Created, &Modified) != 0)
+		{
+			Stop("Error reading demo file identity");
+			return -1;
+		}
+		m_IndexedSize = Size;
+		m_IndexedModified = Modified;
+		m_IndexedChunkOffset = ChunkOffset;
+	}
+	if(pIndex)
+	{
+		if(pIndex->m_Size != m_IndexedSize || pIndex->m_Modified != m_IndexedModified ||
+			pIndex->m_ChunkOffset != m_IndexedChunkOffset || pIndex->m_vKeyFrames.empty())
+		{
+			Stop("Demo file changed since it was indexed");
+			return -1;
+		}
+		m_vKeyFrames = pIndex->m_vKeyFrames;
+		m_Info.m_Info.m_FirstTick = pIndex->m_FirstTick;
+		m_Info.m_Info.m_LastTick = pIndex->m_LastTick;
+	}
+	else if(ScanFile(pJob) == EScanFileResult::ERROR_UNRECOVERABLE)
 	{
 		Stop("Error scanning demo file");
 		return -1;
@@ -835,12 +868,19 @@ int CDemoPlayer::Load(IStorage *pStorage, const char *pFilename, int StorageType
 		}
 	}
 
-	// reset slice markers
-	g_Config.m_ClDemoSliceBegin = -1;
-	g_Config.m_ClDemoSliceEnd = -1;
+	// The demo editor belongs to the regular player.
+	if(!pIndex && !pJob)
+	{
+		g_Config.m_ClDemoSliceBegin = -1;
+		g_Config.m_ClDemoSliceEnd = -1;
+	}
 
-	// ready for playback
 	return 0;
+}
+
+CDemoPlayer::CFileIndex CDemoPlayer::TakeFileIndex()
+{
+	return {std::move(m_vKeyFrames), m_IndexedSize, m_IndexedModified, m_IndexedChunkOffset, m_Info.m_Info.m_FirstTick, m_Info.m_Info.m_LastTick};
 }
 
 unsigned char *CDemoPlayer::GetMapData(IStorage *pStorage)
