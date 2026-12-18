@@ -596,7 +596,9 @@ public:
 	void OnRender() override;
 	std::unique_ptr<IGameClient> CreateReplayScene() override;
 	void SetReplayMap(std::unique_ptr<IMap> pMap) override;
-	void ResetReplayScene() override;
+	void ResetReplayScene(bool FromViewer) override;
+	void UpdateReplayViewer() override;
+	CDDFileViewer *ReplayViewer() const;
 	void EndReplayScene() override;
 	CGameConsole &GameConsole() { return m_pLiveGameClient ? m_pLiveGameClient->m_GameConsole : m_GameConsole; }
 	bool RenderReplayLoadingBackground();

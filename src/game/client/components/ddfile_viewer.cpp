@@ -691,7 +691,7 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, bool UseVideo, const std
 		}
 	}
 
-	const auto &From = m_pReplayMap ? m_pReplayMap->m_Collision : *GameClient()->Collision();
+	const auto &From = m_pNativeScene ? *m_pNativeScene->Collision() : m_pReplayMap ? m_pReplayMap->m_Collision : *GameClient()->Collision();
 	const auto &To = pReplayMap ? pReplayMap->m_Collision : *GameClient()->Collision();
 	const int Camera = m_Archive.m_Index >= 0 ? m_Archive.m_Runs[m_Archive.m_Index].m_Camera : -1;
 	if(!Anchor || (str_comp(Header.m_aType, "server") == 0 && Camera < 0) ||
@@ -722,6 +722,42 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, bool UseVideo, const std
 
 const char *CDDFileViewer::ActivateReplay(std::unique_ptr<CDemoPlayer> pPlayer, std::unique_ptr<CReplayMap> pReplayMap, std::optional<int> Tick)
 {
+	if(m_ArchiveOpen &&
+#if defined(CONF_VIDEORECORDER)
+		!m_VideoReturn &&
+#endif
+		Client()->DemoPlayer_CanPlayInGame())
+	{
+		const bool Replacing = IsNativePlayback();
+		const int SpeedIndex = static_cast<CDemoPlayer *>(DemoPlayer())->SpeedIndex();
+		const float Speed = DemoPlayer()->BaseInfo()->m_Speed;
+		const std::string Filename = pPlayer->Filename();
+		pPlayer->Stop();
+		m_ReplacingNativePlayback = Replacing;
+		const char *pError = Client()->DemoPlayer_PlayInGame(Filename.c_str(), IStorage::TYPE_SAVE, m_pPreparedIndex.get(), Tick, true);
+		m_ReplacingNativePlayback = false;
+		ReleaseReplayMap(pReplayMap);
+		if(pError)
+		{
+			if(!IsNativePlayback())
+				m_ArchiveBehindPicker.reset();
+			return pError;
+		}
+		if(Replacing)
+		{
+			DemoPlayer()->SetSpeedIndex(SpeedIndex);
+			DemoPlayer()->SetSpeed(Speed);
+			if(m_NativeWasPaused)
+				DemoPlayer()->Pause();
+		}
+		m_SliceBegin = m_SliceEnd = -1;
+		m_ArchiveBehindPicker.reset();
+		GameClient()->m_Menus.SetActive(false);
+		ReleaseGameInput();
+		log_info("ddfile/viewer", "opened on server tick %d using the regular demo player", Client()->GameTick(0));
+		return nullptr;
+	}
+
 	const int PreviousCheckpoint = m_ReplayCheckpoint;
 	auto PreviousFrame = std::exchange(m_Previous, CFrame{});
 	auto CurrentFrame = std::exchange(m_Current, CFrame{});
@@ -1617,8 +1653,27 @@ void CDDFileViewer::ResetPlayback()
 	GameClient()->m_Sounds.SetViewerAudioActive(false);
 }
 
+void CDDFileViewer::SetNativeScene(CGameClient *pScene)
+{
+	m_pNativeScene = pScene;
+	if(!pScene && !m_ReplacingNativePlayback)
+		Close();
+}
+
+bool CDDFileViewer::ControlsVisible() const
+{
+	return m_pNativeScene ? m_pNativeScene->m_Menus.IsActive() : m_ControlsVisible;
+}
+
+CUi *CDDFileViewer::Ui() const
+{
+	return m_pNativeScene ? m_pNativeScene->Ui() : CComponentInterfaces::Ui();
+}
+
 void CDDFileViewer::Close()
 {
+	if(m_pNativeScene)
+		Client()->DemoPlayer_RequestInGameClose();
 	if(!m_ArchiveOpen && !m_pPlayer && !m_pPendingPlayer)
 		return;
 	CancelArchiveRequest();
@@ -1875,10 +1930,8 @@ void CDDFileViewer::CancelOpening()
 		Close();
 }
 
-bool CDDFileViewer::OnInput(const IInput::CEvent &Event)
+bool CDDFileViewer::HandleArchiveInput(const IInput::CEvent &Event)
 {
-	if(!Active())
-		return false;
 	if(Opening())
 	{
 		if((Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
@@ -1887,6 +1940,23 @@ bool CDDFileViewer::OnInput(const IInput::CEvent &Event)
 			Ui()->OnInput(Event);
 		return true;
 	}
+	if(m_pNativeScene && m_ArchivePickerOpen)
+	{
+		if((Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
+			ReturnFromArchive();
+		else
+			Ui()->OnInput(Event);
+		return true;
+	}
+	return false;
+}
+
+bool CDDFileViewer::OnInput(const IInput::CEvent &Event)
+{
+	if(!Active())
+		return false;
+	if(HandleArchiveInput(Event))
+		return true;
 #if defined(CONF_VIDEORECORDER)
 	if(m_VideoReturn && (Event.m_Flags & IInput::FLAG_PRESS))
 	{
@@ -2932,6 +3002,38 @@ void CDDFileViewer::RenderReplayCursor()
 	GameClient()->m_Hud.RenderSpectatorCursor(m_ReplayCursor, m_ReplayCameraCenter, m_ReplayCameraZoom);
 }
 
+void CDDFileViewer::RenderOpeningPanel(CMenus &Menus)
+{
+	const char *pStatus = Localize("Checking demo availability");
+	std::optional<float> Progress;
+	if(m_pArchiveRequest && m_Archive.m_Index >= 0 && !m_RenewingDevice && !m_RevalidatingDemo)
+	{
+		pStatus = Localize("Downloading demo");
+		const double Size = m_pArchiveRequest->Size();
+		if(Size > 0.0)
+			Progress = m_pArchiveRequest->Current() / Size;
+	}
+	else if(m_pUnpackJob)
+		pStatus = Localize("Unpacking demo");
+	else if(m_pIndexJob)
+		pStatus = Localize("Loading demo file from storage");
+	else if(m_pPendingPlayer)
+		pStatus = Localize("Finding your position");
+
+	if(Menus.RenderLoadingPanel(Localize("Preparing demo playback"), pStatus, Progress, true))
+		CancelOpening();
+}
+
+void CDDFileViewer::RenderNativePlayback(CMenus &Menus, CUIRect Screen)
+{
+	if(Opening())
+		RenderOpeningPanel(Menus);
+	else if(m_ArchivePickerOpen)
+		RenderArchivePicker(Screen);
+	else if(Menus.RenderDemoPlayer(Screen, DemoPlayer(), true))
+		Close();
+}
+
 void CDDFileViewer::RenderPlaybackUi(float PlayerStateBottom)
 {
 	Ui()->MapScreen();
@@ -2943,24 +3045,7 @@ void CDDFileViewer::RenderPlaybackUi(float PlayerStateBottom)
 	bool Return = false;
 	if(Opening())
 	{
-		const char *pStatus = Localize("Checking demo availability");
-		std::optional<float> Progress;
-		if(m_pArchiveRequest && m_Archive.m_Index >= 0 && !m_RenewingDevice && !m_RevalidatingDemo)
-		{
-			pStatus = Localize("Downloading demo");
-			const double Size = m_pArchiveRequest->Size();
-			if(Size > 0.0)
-				Progress = m_pArchiveRequest->Current() / Size;
-		}
-		else if(m_pUnpackJob)
-			pStatus = Localize("Unpacking demo");
-		else if(m_pIndexJob)
-			pStatus = Localize("Loading demo file from storage");
-		else if(m_pPendingPlayer)
-			pStatus = Localize("Finding your position");
-
-		if(Menus.RenderLoadingPanel(Localize("Preparing demo playback"), pStatus, Progress, true))
-			CancelOpening();
+		RenderOpeningPanel(Menus);
 		RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
 		Ui()->FinishCheck();
 		Ui()->ClearHotkeys();
@@ -3034,7 +3119,13 @@ void CDDFileViewer::ReturnFromArchive()
 		m_ArchivePickerOpen = false;
 		m_NextSource = m_NextRunIndex = -1;
 		m_pArchiveError = nullptr;
-		m_pPlayer->RefreshPlaybackClock();
+		if(m_pNativeScene)
+		{
+			if(!m_NativeWasPaused)
+				DemoPlayer()->Unpause();
+		}
+		else
+			m_pPlayer->RefreshPlaybackClock();
 		Ui()->SetActiveItem(nullptr);
 		Ui()->SetHotItem(nullptr);
 		Ui()->ClearHotkeys();
@@ -3051,11 +3142,24 @@ void CDDFileViewer::KeepReplayBehindPicker()
 {
 	if(!m_ArchiveBehindPicker && PlaybackVisible())
 	{
-		const int Id = ReplayFocus();
-		const int Checkpoint = Id == RecordedPlayer() ? m_ReplayCheckpoint : -1;
-		m_ViewerPosition = Id >= 0 && m_Current.m_aCharacters[Id] ?
-					   std::optional<CReplayAnchor>(CReplayAnchor{CharacterPosition(Id), Checkpoint}) :
-					   std::nullopt;
+		if(m_pNativeScene)
+		{
+			const auto &Snap = m_pNativeScene->m_Snap;
+			const int Id = Snap.m_SpecInfo.m_Active ? Snap.m_SpecInfo.m_SpectatorId : Snap.m_LocalClientId;
+			const vec2 Position = Id >= 0 && Id < MAX_CLIENTS && Snap.m_aCharacters[Id].m_Active ?
+						      m_pNativeScene->m_aClients[Id].m_RenderPos : m_pNativeScene->m_Camera.m_Center;
+			m_ViewerPosition = CReplayAnchor{Position, -1};
+			m_NativeWasPaused = DemoPlayer()->BaseInfo()->m_Paused;
+			DemoPlayer()->Pause();
+		}
+		else
+		{
+			const int Id = ReplayFocus();
+			const int Checkpoint = Id == RecordedPlayer() ? m_ReplayCheckpoint : -1;
+			m_ViewerPosition = Id >= 0 && m_Current.m_aCharacters[Id] ?
+						   std::optional<CReplayAnchor>(CReplayAnchor{CharacterPosition(Id), Checkpoint}) :
+						   std::nullopt;
+		}
 		m_ArchiveBehindPicker = m_Archive;
 		Ui()->ClosePopupMenus();
 		Ui()->SetActiveItem(nullptr);
@@ -3232,7 +3336,7 @@ void CDDFileViewer::RenderArchivePicker(CUIRect Screen)
 	SLabelProperties StatusProps;
 	StatusProps.m_MaxWidth = Status.w;
 	Ui()->DoLabel(&Status, pStatus, 11.0f, TEXTALIGN_MC, StatusProps);
-	auto &Menus = GameClient()->m_Menus;
+	auto &Menus = m_pNativeScene ? m_pNativeScene->m_Menus : GameClient()->m_Menus;
 
 	CUIRect Actions, Return;
 	Panel.HSplitBottom(22.0f, nullptr, &Actions);

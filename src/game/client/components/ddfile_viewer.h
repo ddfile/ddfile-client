@@ -324,6 +324,11 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	float RenderReplayHud(const CGameInfo &Mode);
 	void RenderReplayCursor();
 	void RenderPlaybackUi(float PlayerStateBottom);
+	void RenderOpeningPanel(class CMenus &Menus);
+	CUi *Ui() const;
+	CGameClient *m_pNativeScene = nullptr;
+	bool m_ReplacingNativePlayback = false;
+	bool m_NativeWasPaused = false;
 	void CancelOpening();
 	void OnDemoPlayerSnapshot(void *pData, int Size, int Tick) override;
 	void OnDemoPlayerRepeatedSnapshot(void *pData, int Size, int Tick) override;
@@ -343,10 +348,14 @@ public:
 	~CDDFileViewer() override;
 	int Sizeof() const override { return sizeof(*this); }
 	bool Active() const { return PlaybackVisible() || m_ArchiveOpen; }
-	bool PlaybackVisible() const { return m_pPlayer != nullptr; }
+	bool PlaybackVisible() const { return m_pPlayer || m_pNativeScene; }
 	bool Opening() const { return m_ArchiveOpen && ArchiveLoading(); }
 	bool ShowViewerButton() const;
-	bool ControlsVisible() const { return m_ControlsVisible; }
+	bool ControlsVisible() const;
+	bool IsNativePlayback() const { return m_pNativeScene != nullptr; }
+	void SetNativeScene(CGameClient *pScene);
+	void RenderNativePlayback(class CMenus &Menus, CUIRect Screen);
+	bool HandleArchiveInput(const IInput::CEvent &Event);
 	bool ReplaySelectorOpen() const { return m_ReplaySelectorBind != EMPTY_BIND_SLOT; }
 	bool ArchivePickerOpen() const { return m_ArchivePickerOpen; }
 	bool ShowWaitingControls() const { return m_ArchivePickerOpen && m_Archive.m_Source == 1 && m_DDFileAvailable && !m_pPlayer; }

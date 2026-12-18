@@ -354,7 +354,7 @@ void CGameClient::ClearLiveInputForReplay()
 	m_Controls.m_aInputData[IClient::CONN_MAIN].m_Hook = 0;
 }
 
-void CGameClient::ResetReplayScene()
+void CGameClient::ResetReplayScene(bool FromViewer)
 {
 	ResetGameState();
 	m_Camera.OnReset();
@@ -362,12 +362,26 @@ void CGameClient::ResetReplayScene()
 	m_GameWorld.m_Core.InitSwitchers(m_Collision.m_HighestSwitchNumber);
 	LoadMapSettings();
 	GameConsole().SetReplayScene(this);
+	if(FromViewer)
+		m_pLiveGameClient->m_DDFileViewer.SetNativeScene(this);
+}
+
+void CGameClient::UpdateReplayViewer()
+{
+	m_DDFileViewer.OnUpdate();
+}
+
+CDDFileViewer *CGameClient::ReplayViewer() const
+{
+	return m_pLiveGameClient && m_pLiveGameClient->m_DDFileViewer.IsNativePlayback() ? &m_pLiveGameClient->m_DDFileViewer : nullptr;
 }
 
 void CGameClient::EndReplayScene()
 {
 	GameConsole().SetReplayScene(nullptr);
 	m_Binds.ClearActiveBinds();
+	if(ReplayViewer())
+		m_pLiveGameClient->m_DDFileViewer.SetNativeScene(nullptr);
 }
 
 void CGameClient::InitializeLanguage()

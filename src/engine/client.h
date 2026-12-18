@@ -10,6 +10,7 @@
 
 #include <engine/client/enums.h>
 #include <engine/friends.h>
+#include <engine/shared/demo.h>
 #include <engine/shared/translation_context.h>
 
 #include <generated/protocol.h>
@@ -238,7 +239,8 @@ public:
 	virtual void Restart() = 0;
 	virtual void Quit() = 0;
 	virtual const char *DemoPlayer_Play(const char *pFilename, int StorageType) = 0;
-	virtual const char *DemoPlayer_PlayInGame(const char *pFilename, int StorageType) = 0;
+	virtual bool DemoPlayer_CanPlayInGame() const = 0;
+	virtual const char *DemoPlayer_PlayInGame(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex = nullptr, std::optional<int> StartTick = std::nullopt, bool FromViewer = false) = 0;
 	virtual bool DemoPlayer_RequestInGameClose() = 0;
 #if defined(CONF_VIDEORECORDER)
 	virtual const char *DemoPlayer_Render(const char *pFilename, int StorageType, const char *pVideoName, int SpeedIndex, bool StartPaused = false) = 0;
@@ -416,7 +418,8 @@ protected:
 public:
 	virtual std::unique_ptr<IGameClient> CreateReplayScene() = 0;
 	virtual void SetReplayMap(std::unique_ptr<IMap> pMap) = 0;
-	virtual void ResetReplayScene() = 0;
+	virtual void ResetReplayScene(bool FromViewer) = 0;
+	virtual void UpdateReplayViewer() = 0;
 	virtual void EndReplayScene() = 0;
 	virtual void ClearLiveInputForReplay() = 0;
 	virtual void OnConsoleInit() = 0;

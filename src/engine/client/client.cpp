@@ -2846,6 +2846,10 @@ void CClient::Update()
 {
 	PumpNetwork();
 
+	// Viewer handles archive requests in the live session.
+	if(m_ReplaySceneActive && m_ReplaySceneFromViewer)
+		GameClient()->UpdateReplayViewer();
+
 	// update editor/gameclient, before input snapping
 	if(m_ReplaySceneActive)
 	{
@@ -4114,6 +4118,7 @@ void CClient::StopInGameDemo()
 	if(!m_ReplaySceneActive)
 		return;
 	m_ReplaySceneActive = false;
+	m_ReplaySceneFromViewer = false;
 	m_ReplaySceneCloseRequested = false;
 	m_pReplayScene->EndReplayScene();
 	m_DemoPlayer.Stop();
@@ -4127,11 +4132,17 @@ bool CClient::DemoPlayer_RequestInGameClose()
 	return true;
 }
 
-const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageType)
+bool CClient::DemoPlayer_CanPlayInGame() const
 {
-	if(State() != STATE_ONLINE || DummyConnected() || DummyConnecting() || g_Config.m_ClDummy || IsSixup() || m_DemoPlayer.IsPlaying())
+	return State() == STATE_ONLINE && !DummyConnected() && !DummyConnecting() && !g_Config.m_ClDummy && !IsSixup();
+}
+
+const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageType, const CDemoPlayer::CFileIndex *pIndex, std::optional<int> StartTick, bool FromViewer)
+{
+	if(!DemoPlayer_CanPlayInGame() || (m_DemoPlayer.IsPlaying() && !(FromViewer && m_ReplaySceneFromViewer)))
 		return "Experimental playback requires a single 0.6 connection";
-	if(m_DemoPlayer.Load(Storage(), pFilename, StorageType) != 0)
+	StopInGameDemo();
+	if(m_DemoPlayer.Load(Storage(), pFilename, StorageType, pIndex) != 0)
 		return m_DemoPlayer.ErrorMessage();
 	const CMapInfo &Info = *m_DemoPlayer.GetMapInfo();
 	if(m_DemoPlayer.IsSixup())
@@ -4164,15 +4175,21 @@ const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageTyp
 	m_ReplayServerInfo.m_MapSize = Info.m_Size;
 	m_DemoPlayer.SetListener(this);
 	m_RenderingReplayScene = true;
-	m_pReplayScene->ResetReplayScene();
+	m_pReplayScene->ResetReplayScene(FromViewer);
 	m_DemoPlayer.Play();
+	const bool Started = m_DemoPlayer.IsPlaying() && (!StartTick || m_DemoPlayer.SetPos(*StartTick));
 	m_RenderingReplayScene = false;
-	m_ReplaySceneActive = m_DemoPlayer.IsPlaying();
+	m_ReplaySceneActive = Started && m_DemoPlayer.IsPlaying();
+	m_ReplaySceneFromViewer = m_ReplaySceneActive && FromViewer;
 	if(m_ReplaySceneActive)
 		GameClient()->ClearLiveInputForReplay();
 	else
+	{
 		m_pReplayScene->EndReplayScene();
-	return m_ReplaySceneActive ? nullptr : m_DemoPlayer.ErrorMessage();
+		m_DemoPlayer.Stop();
+		return Localize("Could not open the demo.");
+	}
+	return nullptr;
 }
 
 const char *CClient::LoadDemoMap(IMap *pReplayMap)

@@ -1155,7 +1155,10 @@ void CMenus::Render()
 		}
 		else
 		{
-			RenderDemoPlayer(Screen, DemoPlayer());
+			if(auto *pViewer = GameClient()->ReplayViewer())
+				pViewer->RenderNativePlayback(*this, Screen);
+			else
+				RenderDemoPlayer(Screen, DemoPlayer());
 		}
 		break;
 	}
@@ -2351,6 +2354,8 @@ bool CMenus::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
 
 bool CMenus::OnInput(const IInput::CEvent &Event)
 {
+	if(auto *pViewer = GameClient()->ReplayViewer(); pViewer && pViewer->HandleArchiveInput(Event))
+		return true;
 	// Escape key is always handled to activate/deactivate menu
 	if((Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE) || IsActive())
 	{

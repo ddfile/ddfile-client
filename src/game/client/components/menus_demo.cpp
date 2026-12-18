@@ -108,7 +108,8 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 {
 	if(InGameViewer)
 		UpdateColors();
-	auto &Viewer = GameClient()->m_DDFileViewer;
+	auto *pNativeViewer = GameClient()->ReplayViewer();
+	auto &Viewer = pNativeViewer ? *pNativeViewer : GameClient()->m_DDFileViewer;
 	const bool MenuActive = InGameViewer ? Viewer.ControlsVisible() : m_MenuActive;
 	const bool DemoPopupOpen = m_DemoPlayerState != DEMOPLAYER_NONE;
 	const bool BlockPlaybackInput = !pPlayer || (InGameViewer && (Viewer.ArchivePickerOpen() || Viewer.ReplaySelectorOpen()));
@@ -756,7 +757,7 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 #else
 		const bool VideoRenderingBlocksCut = false;
 #endif
-		const bool ExportAllowed = pPlayer != nullptr;
+		const bool ExportAllowed = pPlayer && !pNativeViewer;
 		const bool SliceEnabled = ExportAllowed && !VideoRenderingBlocksCut;
 		ButtonBar.VSplitLeft(Margins, nullptr, &ButtonBar);
 		ButtonBar.VSplitLeft(ButtonbarHeight, &Button, &ButtonBar);
