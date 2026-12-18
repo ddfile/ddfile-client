@@ -291,6 +291,7 @@ void CGameClient::OnConsoleInit()
 std::unique_ptr<IGameClient> CGameClient::CreateReplayScene()
 {
 	auto pReplay = std::make_unique<CGameClient>();
+	pReplay->m_pLiveGameClient = this;
 	// Bind the kernel pointer without replacing the live game client in the kernel.
 	Kernel()->ReregisterInterface<IGameClient>(pReplay.get());
 	pReplay->InitInterfaces();
@@ -891,10 +892,29 @@ void CGameClient::UpdatePositions()
 	UpdateRenderedCharacters();
 }
 
-void CGameClient::OnRender()
+void CGameClient::ClearGameScreen()
 {
 	const ColorRGBA ClearColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClOverlayEntities ? g_Config.m_ClBackgroundEntitiesColor : g_Config.m_ClBackgroundColor));
 	Graphics()->Clear(ClearColor.r, ClearColor.g, ClearColor.b);
+}
+
+bool CGameClient::RenderReplayLoadingBackground()
+{
+	if(!m_pLiveGameClient || Client()->State() != IClient::STATE_ONLINE)
+		return false;
+
+	// The replay layers are still being built. Draw the live map with its existing camera.
+	ClearGameScreen();
+	m_pLiveGameClient->m_Background.OnRender();
+	m_pLiveGameClient->m_MapLayersBackground.OnRender();
+	m_pLiveGameClient->m_MapLayersForeground.OnRender();
+	Ui()->MapScreen();
+	return true;
+}
+
+void CGameClient::OnRender()
+{
+	ClearGameScreen();
 
 	// check if multi view got activated
 	if(!m_MultiView.m_IsInit && m_MultiViewActivated)

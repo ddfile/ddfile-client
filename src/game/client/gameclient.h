@@ -216,6 +216,7 @@ private:
 	class CConfig *m_pConfig;
 	class IConsole *m_pConsole;
 	std::unique_ptr<IConsole> m_pReplayConsole;
+	CGameClient *m_pLiveGameClient = nullptr;
 	class IStorage *m_pStorage;
 	class IDemoPlayer *m_pDemoPlayer;
 	class IFavorites *m_pFavorites;
@@ -238,6 +239,7 @@ private:
 	void UpdatePositions();
 	void InitInterfaces();
 	void InitComponents();
+	void ClearGameScreen();
 	void ResetGameState();
 	void InitMapLayers();
 
@@ -595,6 +597,7 @@ public:
 	std::unique_ptr<IGameClient> CreateReplayScene() override;
 	void SetReplayMap(std::unique_ptr<IMap> pMap) override;
 	void ResetReplayScene() override;
+	bool RenderReplayLoadingBackground();
 	void ClearLiveInputForReplay() override;
 	void OnUpdate() override;
 	void OnDummyDisconnect() override;
