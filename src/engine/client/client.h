@@ -69,6 +69,7 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	IGameClient *m_pGameClient = nullptr;
 	std::unique_ptr<IGameClient> m_pReplayScene;
 	bool m_ReplaySceneActive = false;
+	bool m_ReplaySceneCloseRequested = false;
 	void StopInGameDemo();
 	IEngineGraphics *m_pGraphics = nullptr;
 	IEngineHttp *m_pHttp = nullptr;
@@ -489,6 +490,7 @@ public:
 
 	const char *DemoPlayer_Play(const char *pFilename, int StorageType) override;
 	const char *DemoPlayer_PlayInGame(const char *pFilename, int StorageType) override;
+	bool DemoPlayer_RequestInGameClose() override;
 	void DemoRecorder_Start(const char *pFilename, bool WithTimestamp, int Recorder) override;
 	void DemoRecorder_Stop(int Recorder);
 	void DemoRecorder_HandleAutoStart() override;

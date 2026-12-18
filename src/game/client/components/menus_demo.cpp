@@ -784,9 +784,12 @@ bool CMenus::RenderDemoPlayer(CUIRect MainView, IDemoPlayer *pPlayer, bool InGam
 	{
 		if(InGameViewer)
 			return true;
-		Client()->Disconnect();
-		SetMenuPage(PAGE_DEMOS);
-		DemolistOnUpdate(false);
+		if(!Client()->DemoPlayer_RequestInGameClose())
+		{
+			Client()->Disconnect();
+			SetMenuPage(PAGE_DEMOS);
+			DemolistOnUpdate(false);
+		}
 	}
 	Ui()->DoToolTip(&s_ExitButton, &Button, Localize("Close the demo player"));
 

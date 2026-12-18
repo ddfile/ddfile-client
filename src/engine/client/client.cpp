@@ -1224,6 +1224,8 @@ void CClient::Render()
 		m_RenderingReplayScene = true;
 		m_pReplayScene->OnRender();
 		m_RenderingReplayScene = false;
+		if(m_ReplaySceneCloseRequested)
+			StopInGameDemo();
 	}
 	else if(m_EditorActive)
 	{
@@ -2838,21 +2840,12 @@ void CClient::Update()
 	// update editor/gameclient, before input snapping
 	if(m_ReplaySceneActive)
 	{
-		const bool Close = Input()->KeyPress(KEY_ESCAPE);
-		const bool Pause = Input()->KeyPress(KEY_SPACE);
-		Input()->Clear();
-		if(Close || !m_DemoPlayer.IsPlaying())
+		if(!m_DemoPlayer.IsPlaying())
 			StopInGameDemo();
 		else
 		{
-			if(Pause)
-			{
-				if(m_DemoPlayer.BaseInfo()->m_Paused)
-					m_DemoPlayer.Unpause();
-				else
-					m_DemoPlayer.Pause();
-			}
 			m_RenderingReplayScene = true;
+			m_pReplayScene->OnUpdate();
 			m_DemoPlayer.Update();
 			UpdateDemoIntraTimers();
 			m_RenderingReplayScene = false;
@@ -4112,7 +4105,16 @@ void CClient::StopInGameDemo()
 	if(!m_ReplaySceneActive)
 		return;
 	m_ReplaySceneActive = false;
+	m_ReplaySceneCloseRequested = false;
 	m_DemoPlayer.Stop();
+}
+
+bool CClient::DemoPlayer_RequestInGameClose()
+{
+	if(!m_ReplaySceneActive)
+		return false;
+	m_ReplaySceneCloseRequested = true;
+	return true;
 }
 
 const char *CClient::DemoPlayer_PlayInGame(const char *pFilename, int StorageType)

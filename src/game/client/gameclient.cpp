@@ -317,12 +317,14 @@ std::unique_ptr<IGameClient> CGameClient::CreateReplayScene()
 		&pReplay->m_Controls, &pReplay->m_Camera, &pReplay->m_MultiView, &pReplay->m_Sounds, &pReplay->m_Particles,
 		&pReplay->m_MapLayersBackground, &pReplay->m_Particles.m_RenderTrail, &pReplay->m_Items, &pReplay->m_Players,
 		&pReplay->m_MapLayersForeground, &pReplay->m_Particles.m_RenderExplosions, &pReplay->m_NamePlates,
-		&pReplay->m_Particles.m_RenderExtra, &pReplay->m_Particles.m_RenderGeneral, &pReplay->m_FreezeBars, &pReplay->m_Hud};
+		&pReplay->m_Particles.m_RenderExtra, &pReplay->m_Particles.m_RenderGeneral, &pReplay->m_FreezeBars, &pReplay->m_Hud, &pReplay->m_Menus};
 	std::erase_if(pReplay->m_vpAll, [&](CComponent *pComponent) {
 		return std::find(std::begin(apReplayComponents), std::end(apReplayComponents), pComponent) == std::end(apReplayComponents);
 	});
+	pReplay->m_vpInput = {&pReplay->m_Menus};
 	for(auto It = pReplay->m_vpAll.rbegin(); It != pReplay->m_vpAll.rend(); ++It)
-		(*It)->OnInit();
+		if(*It != &pReplay->m_Menus)
+			(*It)->OnInit();
 	pReplay->m_GameWorld.Init(pReplay->Collision(), pReplay->m_aTuningList, &pReplay->m_MapBugs);
 	pReplay->ResetGameState();
 	pReplay->m_Layers.Init(pReplay->Map(), false, true);
@@ -344,6 +346,7 @@ void CGameClient::ClearLiveInputForReplay()
 void CGameClient::ResetReplayScene()
 {
 	ResetGameState();
+	m_Menus.SetActive(true);
 	m_GameWorld.m_Core.InitSwitchers(m_Collision.m_HighestSwitchNumber);
 	LoadMapSettings();
 }
