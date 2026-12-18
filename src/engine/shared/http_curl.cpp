@@ -180,6 +180,8 @@ size_t CHttpRequestCurl::OnHeader(char *pHeader, size_t HeaderSize)
 {
 	// `pHeader` is NOT null-terminated.
 	// `pHeader` has a trailing newline.
+	if(HeaderSize >= 5 && mem_comp(pHeader, "HTTP/", 5) == 0)
+		m_aResultEtag[0] = '\0';
 
 	if(HeaderSize <= 1)
 	{
@@ -192,6 +194,7 @@ size_t CHttpRequestCurl::OnHeader(char *pHeader, size_t HeaderSize)
 		m_ResponseHeadersEnded = false;
 		m_ResultDate = {};
 		m_ResultLastModified = {};
+		m_aResultEtag[0] = '\0';
 	}
 
 	static const char DATE[] = "Date: ";
@@ -217,6 +220,16 @@ size_t CHttpRequestCurl::OnHeader(char *pHeader, size_t HeaderSize)
 		{
 			m_ResultLastModified = Value;
 		}
+	}
+
+	constexpr char ETAG[] = "ETag: ";
+	if(HeaderSize > sizeof(ETAG) && str_startswith_nocase(pHeader, ETAG))
+	{
+		const std::string_view Header(pHeader + sizeof(ETAG) - 1, HeaderSize - sizeof(ETAG) + 1);
+		const auto Value = Header.substr(0, Header.find_first_of("\r\n"));
+		if(Value.size() > 2 && Value.size() < sizeof(m_aResultEtag) && Value.front() == '"' && Value.back() == '"' &&
+			Value.substr(1, Value.size() - 2).find_first_not_of("0123456789abcdefABCDEF-") == std::string_view::npos)
+			str_truncate(m_aResultEtag, sizeof(m_aResultEtag), Value.data(), Value.size());
 	}
 
 	return HeaderSize;

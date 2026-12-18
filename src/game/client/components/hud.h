@@ -82,7 +82,7 @@ public:
 	};
 
 	void RenderSpectatorCursor(const CCursorInfo &Cursor, vec2 Center, float Zoom);
-	void RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive,
+	float RenderReplay(const CNetObj_GameInfo &GameInfo, int Tick, const CMovementInformation &Movement, bool PositionOnly, const CSpeedChange &SpeedChange, bool ScoreboardActive,
 		const CReplayHud &ReplayHud, const CGameInfo &Mode, const CCollision &MapCollision);
 
 private:
@@ -112,7 +112,7 @@ private:
 
 	void PreparePlayerStateQuads();
 	void RenderPlayerState(int ClientId);
-	void RenderPlayerState(const CNetObj_Character &Player, const CNetObj_DDNetCharacter &Extended, const CCharacterCore &Character,
+	float RenderPlayerState(const CNetObj_Character &Player, const CNetObj_DDNetCharacter &Extended, const CCharacterCore &Character,
 		const CGameInfo &Mode, const CCollision &MapCollision, int Tick, int TickSpeed);
 
 	int m_LastSpectatorCountTick;

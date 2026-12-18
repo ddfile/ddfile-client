@@ -127,6 +127,7 @@ public:
 	const SHA256_DIGEST &ResultSha256() const;
 
 	int StatusCode() const;
+	const char *ResultEtag() const { return m_aResultEtag; }
 	bool ResponseTooLarge() const { return m_ResponseTooLarge; }
 	std::optional<int64_t> ResultAgeSeconds() const;
 	std::optional<int64_t> ResultLastModified() const;
@@ -164,6 +165,7 @@ protected:
 	SHA256_CTX m_ActualSha256Ctx;
 	uint64_t m_ResponseLength = 0;
 	int m_StatusCode = 0;
+	char m_aResultEtag[128] = "";
 	std::atomic<bool> m_ResponseTooLarge = false;
 	std::optional<int64_t> m_ResultDate = std::nullopt;
 	std::optional<int64_t> m_ResultLastModified = std::nullopt;
