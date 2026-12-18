@@ -85,6 +85,7 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 		char m_aOfficialBlob[97] = "";
 		char m_aOfficialRevision[33] = "";
 		int m_Camera = -1;
+		bool m_SingleFinisher = false;
 		int m_Rank = -1;
 		int m_TeamRank = -1;
 	};
@@ -209,6 +210,14 @@ class CDDFileViewer : public CComponent, private CDemoPlayer::IListener
 	int m_ReplayCheckpoint = -1;
 	int m_SeekCheckpoint = -1;
 	int m_BestPositionCheckpoint = -1;
+	enum class ESeekRace
+	{
+		UNTRACKED,
+		BEFORE_START,
+		RUNNING,
+		FINISHED,
+	};
+	ESeekRace m_SeekRace = ESeekRace::UNTRACKED;
 	std::optional<vec2> m_PreviousSeekPosition;
 	std::chrono::steady_clock::time_point m_PositionDeadline;
 	CSeekRegion m_SeekRegion;

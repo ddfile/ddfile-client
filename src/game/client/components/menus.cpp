@@ -492,15 +492,6 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 	}
 	Ui()->DoToolTip(&s_EditorButton, &Button, Localize("Editor"));
 
-	Box.VSplitRight(10.0f, &Box, nullptr);
-	Box.VSplitRight(33.0f, &Box, &Button);
-	static CButtonContainer s_DemoButton;
-	if(DoButton_MenuTab(&s_DemoButton, FontIcon::CLAPPERBOARD, ActivePage == PAGE_DEMOS, &Button, IGraphics::CORNER_T, &m_aAnimatorsSmallPage[SMALL_TAB_DEMOBUTTON]))
-	{
-		NewPage = PAGE_DEMOS;
-	}
-	Ui()->DoToolTip(&s_DemoButton, &Button, Localize("Demos"));
-
 	auto &Viewer = GameClient()->m_DDFileViewer;
 	if(ClientState == IClient::STATE_ONLINE && Viewer.ShowViewerButton())
 	{
@@ -515,6 +506,15 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 		}
 		Ui()->DoToolTip(&s_ViewerButton, &Button, Localize("Viewer", "DDFile"));
 	}
+
+	Box.VSplitRight(10.0f, &Box, nullptr);
+	Box.VSplitRight(33.0f, &Box, &Button);
+	static CButtonContainer s_DemoButton;
+	if(DoButton_MenuTab(&s_DemoButton, FontIcon::CLAPPERBOARD, ActivePage == PAGE_DEMOS, &Button, IGraphics::CORNER_T, &m_aAnimatorsSmallPage[SMALL_TAB_DEMOBUTTON]))
+	{
+		NewPage = PAGE_DEMOS;
+	}
+	Ui()->DoToolTip(&s_DemoButton, &Button, Localize("Demos"));
 	Box.VSplitRight(10.0f, &Box, nullptr);
 
 	if(ClientState == IClient::STATE_OFFLINE)

@@ -720,6 +720,9 @@ const char *CDDFileViewer::PlayLocal(const char *pPath, bool UseVideo, const std
 	m_BestPositionDistance = std::numeric_limits<float>::infinity();
 	m_PositionSamples = 0;
 	m_PreviousSeekPosition.reset();
+	m_SeekRace = m_Archive.m_Index >= 0 && m_Archive.m_Runs[m_Archive.m_Index].m_SingleFinisher ?
+			     ESeekRace::BEFORE_START :
+			     ESeekRace::UNTRACKED;
 	m_pPendingPlayer->SetListener(this);
 	m_pPendingPlayer->Play();
 	if(m_pPendingPlayer->IsPlaying())
@@ -1277,6 +1280,7 @@ std::optional<int> CDDFileViewer::ReadOfficialRuns(const IHttpRequest &Request)
 		str_copy(Run.m_aOfficialBlob, Recording.m_Blob.c_str());
 		str_copy(Run.m_aOfficialRevision, Recording.m_Revision.c_str());
 		Run.m_Camera = Recording.m_Camera;
+		Run.m_SingleFinisher = Recording.m_SingleFinisher;
 		Run.m_Rank = Recording.m_Rank;
 		Run.m_TeamRank = Recording.m_TeamRank;
 	}
@@ -2514,6 +2518,8 @@ bool CDDFileViewer::CanUseAutoCamera() const
 
 void CDDFileViewer::ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick)
 {
+	if(m_SeekRace == ESeekRace::FINISHED)
+		return;
 	int Id = m_Archive.m_Index >= 0 ? m_Archive.m_Runs[m_Archive.m_Index].m_Camera : -1;
 	CUnpacker Unpacker;
 	if(Id < 0)
@@ -2547,6 +2553,13 @@ void CDDFileViewer::ReadSeekSnapshot(const CSnapshot &Snapshot, int Tick)
 		auto &Collision = *m_pSeekCollision;
 		EvolveReplayCharacter(Character, Tick, Collision);
 		const vec2 Position(Character.m_X, Character.m_Y);
+		if(m_SeekRace == ESeekRace::BEFORE_START || m_SeekRace == ESeekRace::RUNNING)
+		{
+			const int Index = Collision.GetPureMapIndex(Position);
+			const int RaceTile = m_SeekRace == ESeekRace::BEFORE_START ? TILE_START : TILE_FINISH;
+			if(Collision.GetTileIndex(Index) == RaceTile || Collision.GetFrontTileIndex(Index) == RaceTile)
+				m_SeekRace = m_SeekRace == ESeekRace::BEFORE_START ? ESeekRace::RUNNING : ESeekRace::FINISHED;
+		}
 		m_SeekCheckpoint = CheckpointAt(Collision, Position, m_SeekCheckpoint, m_PreviousSeekPosition);
 		m_PreviousSeekPosition = Position;
 		++m_PositionSamples;
@@ -2584,7 +2597,8 @@ void CDDFileViewer::FindStartPosition()
 		const bool Perfect = ExactOrClose &&
 				     (m_SeekAnchor->m_Checkpoint < 0 || m_BestPositionCheckpoint == m_SeekAnchor->m_Checkpoint);
 		const bool TimedOut = Clock::now() >= m_PositionDeadline;
-		if(!Perfect && !TimedOut && m_pPendingPlayer->ReadNextTick())
+		// Watch solo recordings can continue after the runner returns to spawn.
+		if(!Perfect && !TimedOut && m_SeekRace != ESeekRace::FINISHED && m_pPendingPlayer->ReadNextTick())
 			continue;
 		auto pPlayer = std::move(m_pPendingPlayer);
 		const int FirstTick = pPlayer->BaseInfo()->m_FirstTick;

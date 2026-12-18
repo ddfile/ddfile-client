@@ -26,6 +26,7 @@ public:
 		std::string m_Revision;
 		std::string m_Name;
 		int m_Camera = -1;
+		bool m_SingleFinisher = false;
 		int m_Rank = -1;
 		int m_TeamRank = -1;
 	};
@@ -53,6 +54,7 @@ private:
 		int64_t m_Timestamp;
 		int m_Camera;
 		bool m_Team;
+		bool m_SingleFinisher;
 	};
 
 	static int RankIn(const json_value &MapRanks, double Time, bool Team, std::span<const std::string_view> vPlayers);
