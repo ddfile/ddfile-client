@@ -125,6 +125,12 @@ void IHttpRequest::Wait()
 	});
 }
 
+void IHttpRequest::IfNoneMatch(const char *pEtag)
+{
+	HeaderString("If-None-Match", pEtag);
+	m_IfNoneMatch = true;
+}
+
 void IHttpRequest::OnValidation(bool Success)
 {
 	dbg_assert(m_ValidateBeforeOverwrite, "this function is illegal to call without having set ValidateBeforeOverwrite");
@@ -133,7 +139,7 @@ void IHttpRequest::OnValidation(bool Success)
 	{
 		if(m_StatusCode == 304) // 304 Not Modified
 		{
-			if(m_IfModifiedSince < 0)
+			if(m_IfModifiedSince < 0 && !m_IfNoneMatch)
 			{
 				log_error("http", "got unexpected '304 Not Modified' status: %s", m_aDest);
 				m_State = EHttpState::ERROR;
@@ -359,12 +365,12 @@ void IHttpRequest::OnCompletionInternal(EHttpState State)
 		else if(m_StatusCode == 304) // 304 Not Modified
 		{
 			(void)fs_remove(m_aDestAbsoluteTmp);
-			if(m_IfModifiedSince < 0)
+			if(m_IfModifiedSince < 0 && !m_IfNoneMatch)
 			{
 				log_error("http", "got unexpected '304 Not Modified' status: %s", m_aDest);
 				State = EHttpState::ERROR;
 			}
-			else if(m_WriteToMemory)
+			else if(m_WriteToMemory && !m_IfNoneMatch)
 			{
 				free(m_pBuffer);
 				m_pBuffer = nullptr;
